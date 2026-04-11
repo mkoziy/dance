@@ -256,16 +256,16 @@ Consistency check per video: pose duration vs audio duration within 100ms tolera
 - Create: `tests/audio/test_features.py`
 - Create: `tests/pipelines/test_stage_02.py`
 
-- [ ] implement `extract_wav(video_path: Path, output_path: Path, sample_rate: int)` using ffmpeg-python (mono, normalized)
-- [ ] implement `load_waveform(path: Path) -> np.ndarray` with duration check
-- [ ] implement `compute_mel_spectrogram(waveform, sr, n_mels, hop_length) -> np.ndarray` returning `[frames, mel_bins]`
-- [ ] implement `compute_onset_features(waveform, sr, hop_length) -> dict` (envelope, peaks, strength stats)
-- [ ] implement `compute_beat_features(waveform, sr) -> dict` (bpm, beat_timestamps) using librosa.beat.beat_track
-- [ ] implement `run_stage_02(config, manifest, output_root) -> list[AudioFeatures]` writing WAVs, mel arrays, `artifacts/02_audio_index.jsonl`, checkpoint
-- [ ] write unit tests for mel computation (shape assertions: `[frames, n_mels]`)
-- [ ] write unit tests for beat feature extraction (reasonable BPM range 60–200)
-- [ ] write integration test: extract audio from fixture video, verify WAV + mel array written
-- [ ] run tests — must pass before task 6
+- [x] implement `extract_wav(video_path: Path, output_path: Path, sample_rate: int)` using ffmpeg-python (mono, normalized)
+- [x] implement `load_waveform(path: Path) -> np.ndarray` with duration check
+- [x] implement `compute_mel_spectrogram(waveform, sr, n_mels, hop_length) -> np.ndarray` returning `[frames, mel_bins]`
+- [x] implement `compute_onset_features(waveform, sr, hop_length) -> dict` (envelope, peaks, strength stats)
+- [x] implement `compute_beat_features(waveform, sr) -> dict` (bpm, beat_timestamps) using librosa.beat.beat_track
+- [x] implement `run_stage_02(config, manifest, output_root) -> list[AudioFeatures]` writing WAVs, mel arrays, `artifacts/02_audio_index.jsonl`, checkpoint
+- [x] write unit tests for mel computation (shape assertions: `[frames, n_mels]`)
+- [x] write unit tests for beat feature extraction (reasonable BPM range 60–200)
+- [x] write integration test: extract audio from fixture video, verify WAV + mel array written
+- [x] run tests — must pass before task 6
 
 ---
 
