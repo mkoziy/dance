@@ -1,0 +1,81 @@
+# Dance Dataset Builder — Pipeline Config V1
+
+output_root: "./output"
+
+ingestion:
+  extensions: [".mp4", ".mov", ".avi", ".mkv"]
+  min_duration: 5.0       # seconds
+  max_duration: 600.0     # seconds
+  min_fps: 24.0
+  max_fps: 120.0
+  require_audio: true
+
+audio:
+  sample_rate: 22050
+  mono: true
+  normalize: true
+
+beat_tracking:
+  hop_length: 512
+  n_mel_bins: 128
+  min_bpm: 60.0
+  max_bpm: 200.0
+  trim_silence: true
+
+pose:
+  model_complexity: 1     # MediaPipe complexity: 0, 1, or 2
+  min_detection_confidence: 0.5
+  min_tracking_confidence: 0.5
+  interpolation_max_gap: 5  # frames; gaps larger than this are masked, not interpolated
+
+segmentation:
+  beats_per_segment: 8
+  stride: 8               # stride=beats_per_segment → no overlap; stride=4 → 50% overlap
+  min_visible_joint_ratio: 0.7
+  min_duration: 1.0       # seconds
+  min_beat_confidence: 0.5
+
+features:
+  motion:
+    joints_of_interest:
+      - left_wrist
+      - right_wrist
+      - left_ankle
+      - right_ankle
+      - left_hip
+      - right_hip
+      - left_shoulder
+      - right_shoulder
+    normalize: true
+  audio:
+    spectral_centroid: true
+    spectral_flux: true
+    rms_energy: true
+    onset_density: true
+    beat_regularity: true
+
+clustering:
+  n_clusters: 16
+  random_seed: 42
+  max_iter: 300
+  n_init: 10
+  feature_source: motion  # motion | audio | combined
+
+dataset:
+  train_ratio: 0.8
+  val_ratio: 0.1
+  test_ratio: 0.1
+  split_seed: 42
+  stratify_by: [bpm_quartile, cluster_id]
+
+reproducibility:
+  random_seed: 42
+  cluster_seed: 42
+  deterministic: true
+  component_versions:
+    mediapipe: "0.10"
+    librosa: "0.10"
+    scikit_learn: "1.3"
+
+downstream:
+  model_target: conditional_transformer  # intent field for V2
