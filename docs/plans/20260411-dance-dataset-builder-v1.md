@@ -281,17 +281,17 @@ Consistency check per video: pose duration vs audio duration within 100ms tolera
 - Create: `tests/pose/test_quality.py`
 - Create: `tests/pipelines/test_stage_03.py`
 
-- [ ] implement `FrameReader` using cv2/ffmpeg: decode frames, preserve PTS timestamps, support frame subsampling
-- [ ] implement `extract_pose_sequence(video_path, config) -> tuple[np.ndarray, np.ndarray, np.ndarray]` returning (world keypoints `[F,33,3]` from `pose_world_landmarks`, confidence `[F,33]`, timestamps `[F]`)
-- [ ] implement missing-frame handling: detector dropout → linear interpolation if gap < threshold, else confidence mask zeros
-- [ ] implement `normalize_pose(raw: np.ndarray) -> np.ndarray` — hip-midpoint translation to (0,0,0), torso-length scale normalization in all 3 axes, output `[F,33,3]`
-- [ ] implement `compute_pose_quality(keypoints, confidence) -> QAMetrics`
-- [ ] implement `run_stage_03(config, manifest, output_root) -> list[PoseSequence]` writing raw/normalized npy files, `artifacts/03_pose_quality.jsonl`, checkpoint
-- [ ] write unit tests for pose normalization (hip at origin, scale invariance, shape `[F,33,3]`, z-axis preserved)
-- [ ] write unit tests for quality metrics (visible_joint_ratio, consecutive_dropout)
-- [ ] write unit tests for missing-frame interpolation
-- [ ] write integration test: extract pose from fixture video, verify array shapes and normalization
-- [ ] run tests — must pass before task 7
+- [x] implement `FrameReader` using cv2/ffmpeg: decode frames, preserve PTS timestamps, support frame subsampling
+- [x] implement `extract_pose_sequence(video_path, config) -> tuple[np.ndarray, np.ndarray, np.ndarray]` returning (world keypoints `[F,33,3]` from `pose_world_landmarks`, confidence `[F,33]`, timestamps `[F]`)
+- [x] implement missing-frame handling: detector dropout → linear interpolation if gap < threshold, else confidence mask zeros
+- [x] implement `normalize_pose(raw: np.ndarray) -> np.ndarray` — hip-midpoint translation to (0,0,0), torso-length scale normalization in all 3 axes, output `[F,33,3]`
+- [x] implement `compute_pose_quality(keypoints, confidence) -> QAMetrics`
+- [x] implement `run_stage_03(config, manifest, output_root) -> list[PoseSequence]` writing raw/normalized npy files, `artifacts/03_pose_quality.jsonl`, checkpoint
+- [x] write unit tests for pose normalization (hip at origin, scale invariance, shape `[F,33,3]`, z-axis preserved)
+- [x] write unit tests for quality metrics (visible_joint_ratio, consecutive_dropout)
+- [x] write unit tests for missing-frame interpolation
+- [x] write integration test: extract pose from fixture video, verify array shapes and normalization
+- [x] run tests — must pass before task 7
 
 ---
 

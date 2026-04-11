@@ -81,6 +81,7 @@ class BeatTrackingConfig(_Base):
 
 class PoseConfig(_Base):
     model_complexity: int = 1
+    model_path: str | None = None
     min_detection_confidence: float = 0.5
     min_tracking_confidence: float = 0.5
     interpolation_max_gap: int = 5
