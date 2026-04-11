@@ -233,16 +233,16 @@ Consistency check per video: pose duration vs audio duration within 100ms tolera
 - Create: `tests/pipelines/test_stage_01.py`
 - Create: `tests/fixtures/` (tiny test video or mock)
 
-- [ ] implement `scan_videos(root: Path, extensions: list[str]) -> list[Path]` with recursive glob
-- [ ] implement `extract_video_metadata(path: Path) -> VideoMetadata` using ffprobe subprocess
-- [ ] implement validation rules: reject videos with no audio, duration < min_duration, unreadable metadata, fps outside valid range
-- [ ] implement `run_stage_01(config, output_root) -> list[VideoMetadata]` that writes `artifacts/01_video_manifest.jsonl` and `artifacts/.checkpoints/01_video_manifest.done`
-- [ ] implement checkpoint check: skip stage if sentinel exists and `--force` not set
-- [ ] write unit tests for scanner (mock filesystem, extension filtering)
-- [ ] write unit tests for ffprobe parser (mock subprocess output with real ffprobe JSON fixture)
-- [ ] write unit tests for validation rules (each rejection condition)
-- [ ] write integration test: scan a tiny test fixture video, verify manifest written correctly
-- [ ] run tests — must pass before task 5
+- [x] implement `scan_videos(root: Path, extensions: list[str]) -> list[Path]` with recursive glob
+- [x] implement `extract_video_metadata(path: Path) -> VideoMetadata` using ffprobe subprocess
+- [x] implement validation rules: reject videos with no audio, duration < min_duration, unreadable metadata, fps outside valid range
+- [x] implement `run_stage_01(config, output_root) -> list[VideoMetadata]` that writes `artifacts/01_video_manifest.jsonl` and `artifacts/.checkpoints/01_video_manifest.done`
+- [x] implement checkpoint check: skip stage if sentinel exists and `--force` not set
+- [x] write unit tests for scanner (mock filesystem, extension filtering)
+- [x] write unit tests for ffprobe parser (mock subprocess output with real ffprobe JSON fixture)
+- [x] write unit tests for validation rules (each rejection condition)
+- [x] write integration test: scan a tiny test fixture video, verify manifest written correctly
+- [x] run tests — must pass before task 5
 
 ---
 
