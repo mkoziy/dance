@@ -301,17 +301,17 @@ Consistency check per video: pose duration vs audio duration within 100ms tolera
 - Create: `src/dance_dataset_builder/utils/alignment.py`
 - Create: `tests/utils/test_alignment.py`
 
-- [ ] implement `AlignmentGrid` dataclass with fps, sample_rate, hop_length, frame_timestamps, mel_timestamps, beat_timestamps
-- [ ] implement `build_alignment_grid(frame_timestamps, beat_timestamps, sr, hop_length) -> AlignmentGrid`
-- [ ] implement `frames_for_beats(grid, beat_start, beat_end) -> slice`
-- [ ] implement `mel_frames_for_beats(grid, beat_start, beat_end) -> slice`
-- [ ] implement `seconds_to_frame(grid, t) -> int`
-- [ ] implement `seconds_to_mel_frame(grid, t) -> int`
-- [ ] implement `check_alignment(grid, audio_duration, pose_duration, tolerance=0.1) -> list[str]` returning list of error strings (empty = ok)
-- [ ] write unit tests for each helper (known inputs → expected slice indices)
-- [ ] write unit tests for off-by-one edge cases (last beat, last frame)
-- [ ] write unit tests for alignment check (duration mismatch detection)
-- [ ] run tests — must pass before task 8
+- [x] implement `AlignmentGrid` dataclass with fps, sample_rate, hop_length, frame_timestamps, mel_timestamps, beat_timestamps
+- [x] implement `build_alignment_grid(frame_timestamps, beat_timestamps, sr, hop_length) -> AlignmentGrid`
+- [x] implement `frames_for_beats(grid, beat_start, beat_end) -> slice`
+- [x] implement `mel_frames_for_beats(grid, beat_start, beat_end) -> slice`
+- [x] implement `seconds_to_frame(grid, t) -> int`
+- [x] implement `seconds_to_mel_frame(grid, t) -> int`
+- [x] implement `check_alignment(grid, audio_duration, pose_duration, tolerance=0.1) -> list[str]` returning list of error strings (empty = ok)
+- [x] write unit tests for each helper (known inputs → expected slice indices)
+- [x] write unit tests for off-by-one edge cases (last beat, last frame)
+- [x] write unit tests for alignment check (duration mismatch detection)
+- [x] run tests — must pass before task 8
 
 ---
 
