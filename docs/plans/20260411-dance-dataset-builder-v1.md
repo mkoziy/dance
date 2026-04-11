@@ -187,18 +187,18 @@ Consistency check per video: pose duration vs audio duration within 100ms tolera
 - Create: `src/dance_dataset_builder/domain/models.py`
 - Create: `tests/domain/test_models.py`
 
-- [ ] implement `VideoMetadata` pydantic model (id, path, duration, width, height, fps, codec, has_audio)
-- [ ] implement `AudioFeatures` pydantic model (video_id, sample_rate, duration, bpm, beat_timestamps, mel_path)
-- [ ] implement `PoseSequence` pydantic model (video_id, fps, n_frames, frame_timestamps, raw_path, norm_path)
-- [ ] implement `QAMetrics` pydantic model (visible_joint_ratio, consecutive_dropout_ratio, avg_confidence, feet_visible, torso_visible)
-- [ ] implement `Segment` pydantic model (all fields from Technical Details above)
-- [ ] implement `SegmentFeatures` pydantic model (segment_id, motion_features, audio_features)
-- [ ] implement `ClusterAssignment` pydantic model (segment_id, cluster_id, distance_to_centroid)
-- [ ] implement `DatasetRecord` pydantic model (full training record merging Segment + features + cluster + split)
-- [ ] document tensor shape conventions as module-level docstring in `models.py`
-- [ ] write tests for model construction, validation, and serialization round-trip (orjson)
-- [ ] write tests for invalid field rejection (wrong types, missing required fields)
-- [ ] run tests — must pass before task 3
+- [x] implement `VideoMetadata` pydantic model (id, path, duration, width, height, fps, codec, has_audio)
+- [x] implement `AudioFeatures` pydantic model (video_id, sample_rate, duration, bpm, beat_timestamps, mel_path)
+- [x] implement `PoseSequence` pydantic model (video_id, fps, n_frames, frame_timestamps, raw_path, norm_path)
+- [x] implement `QAMetrics` pydantic model (visible_joint_ratio, consecutive_dropout_ratio, avg_confidence, feet_visible, torso_visible)
+- [x] implement `Segment` pydantic model (all fields from Technical Details above)
+- [x] implement `SegmentFeatures` pydantic model (segment_id, motion_features, audio_features)
+- [x] implement `ClusterAssignment` pydantic model (segment_id, cluster_id, distance_to_centroid)
+- [x] implement `DatasetRecord` pydantic model (full training record merging Segment + features + cluster + split)
+- [x] document tensor shape conventions as module-level docstring in `models.py`
+- [x] write tests for model construction, validation, and serialization round-trip (orjson)
+- [x] write tests for invalid field rejection (wrong types, missing required fields)
+- [x] run tests — must pass before task 3
 
 ---
 
