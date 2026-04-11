@@ -210,15 +210,15 @@ Consistency check per video: pose duration vs audio duration within 100ms tolera
 - Create: `configs/v1.yaml`
 - Create: `tests/config/test_loader.py`
 
-- [ ] implement `PipelineConfig` pydantic model with nested groups: ingestion, audio, beat_tracking, pose, segmentation, features, clustering, dataset, reproducibility
-- [ ] implement `load_config(path: Path) -> PipelineConfig` supporting YAML
-- [ ] add reproducibility group: random_seed, cluster_seed, deterministic, component_versions dict
-- [ ] add output_root field used by all stages to resolve artifact paths
-- [ ] populate `configs/v1.yaml` with sensible defaults (sample_rate=22050, hop_length=512, n_mel_bins=128, beats_per_segment=8, n_clusters=16, etc.); add `downstream.model_target: conditional_transformer` as a documented intent field for V2
-- [ ] write tests for config loading from YAML
-- [ ] write tests for config validation (bad values, missing required fields)
-- [ ] write tests for default values
-- [ ] run tests — must pass before task 4
+- [x] implement `PipelineConfig` pydantic model with nested groups: ingestion, audio, beat_tracking, pose, segmentation, features, clustering, dataset, reproducibility
+- [x] implement `load_config(path: Path) -> PipelineConfig` supporting YAML
+- [x] add reproducibility group: random_seed, cluster_seed, deterministic, component_versions dict
+- [x] add output_root field used by all stages to resolve artifact paths
+- [x] populate `configs/v1.yaml` with sensible defaults (sample_rate=22050, hop_length=512, n_mel_bins=128, beats_per_segment=8, n_clusters=16, etc.); add `downstream.model_target: conditional_transformer` as a documented intent field for V2
+- [x] write tests for config loading from YAML
+- [x] write tests for config validation (bad values, missing required fields)
+- [x] write tests for default values
+- [x] run tests — must pass before task 4
 
 ---
 
