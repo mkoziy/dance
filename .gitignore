@@ -10,15 +10,15 @@ dist/
 build/
 .eggs/
 
-# Pipeline artifacts and data
-artifacts/
-data/
-audio/
-poses/
-features/
-clusters/
-dataset/
-segments/
+# Pipeline artifacts and data (root-anchored to avoid matching src/ sub-packages)
+/artifacts/
+/data/
+/audio/
+/poses/
+/features/
+/clusters/
+/dataset/
+/segments/
 
 # Environment
 .venv/
