@@ -394,12 +394,12 @@ Consistency check per video: pose duration vs audio duration within 100ms tolera
 - Create: `src/dance_dataset_builder/pipelines/stage_07_audio_features.py`
 - Create: `tests/features/test_audio_segment.py`
 
-- [ ] implement `slice_segment_audio(segment, mel, onset_envelope, beat_timestamps) -> dict` with local mel frames, onset envelope, beat positions
-- [ ] implement aggregate audio descriptors: mean RMS/energy, onset density, beat regularity, tempo stability, spectral centroid stats, spectral flux stats
-- [ ] implement `run_stage_07(config, segments, audio_index, output_root)` writing `features/segment_audio/`, `artifacts/audio_segment_features.jsonl`, checkpoint
-- [ ] write unit tests for segment audio slicing (shape, beat alignment)
-- [ ] write unit tests for aggregate descriptors (known signal → expected values)
-- [ ] run tests — must pass before task 12
+- [x] implement `slice_segment_audio(segment, mel, onset_envelope, beat_timestamps) -> dict` with local mel frames, onset envelope, beat positions
+- [x] implement aggregate audio descriptors: mean RMS/energy, onset density, beat regularity, tempo stability, spectral centroid stats, spectral flux stats
+- [x] implement `run_stage_07(config, segments, audio_index, output_root)` writing `features/segment_audio/`, `artifacts/audio_segment_features.jsonl`, checkpoint
+- [x] write unit tests for segment audio slicing (shape, beat alignment)
+- [x] write unit tests for aggregate descriptors (known signal → expected values)
+- [x] run tests — must pass before task 12
 
 ---
 
