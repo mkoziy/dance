@@ -22,7 +22,7 @@ import json
 import math
 import random
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 from loguru import logger
@@ -91,9 +91,7 @@ def validate_record_shapes(record: DatasetRecord) -> list[str]:
             continue
 
         if arr.ndim != ndim:
-            errors.append(
-                f"{field}: expected {ndim}-D array, got shape {arr.shape}"
-            )
+            errors.append(f"{field}: expected {ndim}-D array, got shape {arr.shape}")
             continue
 
         if np.any(np.isnan(arr)):
@@ -101,15 +99,13 @@ def validate_record_shapes(record: DatasetRecord) -> list[str]:
         if np.any(np.isinf(arr)):
             errors.append(f"{field}: contains Inf values")
 
-        if field in ("pose_raw_path", "pose_norm_path"):
-            if arr.shape[1] != 33 or arr.shape[2] != 3:
-                errors.append(
-                    f"{field}: expected [F,33,3], got {arr.shape}"
-                )
+        if field in ("pose_raw_path", "pose_norm_path") and (
+            arr.shape[1] != 33 or arr.shape[2] != 3
+        ):
+            errors.append(f"{field}: expected [F,33,3], got {arr.shape}")
 
-        if field == "mel_path":
-            if arr.shape[0] == 0:
-                errors.append(f"{field}: empty mel spectrogram (0 frames)")
+        if field == "mel_path" and arr.shape[0] == 0:
+            errors.append(f"{field}: empty mel spectrogram (0 frames)")
 
     return errors
 
@@ -297,13 +293,17 @@ def sample_spot_checks(
 
     # Low confidence stratum
     sorted_by_conf = sorted(records, key=_confidence_proxy)
-    low_conf = sorted_by_conf[:max(n_per_stratum, len(sorted_by_conf) // 5)]
-    samples["low_confidence"] = [r.segment_id for r in rng.sample(low_conf, min(n_per_stratum, len(low_conf)))]
+    low_conf = sorted_by_conf[: max(n_per_stratum, len(sorted_by_conf) // 5)]
+    samples["low_confidence"] = [
+        r.segment_id for r in rng.sample(low_conf, min(n_per_stratum, len(low_conf)))
+    ]
 
     # High motion stratum
     sorted_by_motion = sorted(records, key=_motion_energy, reverse=True)
-    high_motion = sorted_by_motion[:max(n_per_stratum, len(sorted_by_motion) // 5)]
-    samples["high_motion"] = [r.segment_id for r in rng.sample(high_motion, min(n_per_stratum, len(high_motion)))]
+    high_motion = sorted_by_motion[: max(n_per_stratum, len(sorted_by_motion) // 5)]
+    samples["high_motion"] = [
+        r.segment_id for r in rng.sample(high_motion, min(n_per_stratum, len(high_motion)))
+    ]
 
     # Per-cluster strata
     by_cluster: dict[str, list[DatasetRecord]] = {}
@@ -311,7 +311,10 @@ def sample_spot_checks(
         key = f"cluster_{r.cluster_id}" if r.cluster_id is not None else "cluster_unassigned"
         by_cluster.setdefault(key, []).append(r)
     for key, cluster_records in sorted(by_cluster.items()):
-        samples[key] = [r.segment_id for r in rng.sample(cluster_records, min(n_per_stratum, len(cluster_records)))]
+        samples[key] = [
+            r.segment_id
+            for r in rng.sample(cluster_records, min(n_per_stratum, len(cluster_records)))
+        ]
 
     # Per-BPM-band strata
     by_band: dict[str, list[DatasetRecord]] = {}
@@ -319,7 +322,9 @@ def sample_spot_checks(
         band = f"bpm_{_bpm_band(r.bpm)}"
         by_band.setdefault(band, []).append(r)
     for band, band_records in sorted(by_band.items()):
-        samples[band] = [r.segment_id for r in rng.sample(band_records, min(n_per_stratum, len(band_records)))]
+        samples[band] = [
+            r.segment_id for r in rng.sample(band_records, min(n_per_stratum, len(band_records)))
+        ]
 
     return samples
 
@@ -363,7 +368,7 @@ def run_stage_10(
         report_file = _report_path(output_root)
         if report_file.exists():
             logger.info("Stage 10 already complete (sentinel exists). Loading report.")
-            return json.loads(report_file.read_text())
+            return cast(dict[str, Any], json.loads(report_file.read_text()))
         # Sentinel exists but report missing — rerun
         logger.warning("Stage 10 sentinel exists but report missing — rerunning.")
 
@@ -381,10 +386,12 @@ def run_stage_10(
 
         all_errors = value_errors + file_errors
         if all_errors:
-            invalid_records.append({
-                "segment_id": record.segment_id,
-                "errors": all_errors,
-            })
+            invalid_records.append(
+                {
+                    "segment_id": record.segment_id,
+                    "errors": all_errors,
+                }
+            )
 
         # Track NaN specifically
         if any("NaN" in e for e in value_errors):
@@ -400,10 +407,12 @@ def run_stage_10(
             if shape_errors:
                 shape_mismatch_records.append(record.segment_id)
                 for err in shape_errors:
-                    invalid_records.append({
-                        "segment_id": record.segment_id,
-                        "errors": [f"shape: {err}"],
-                    })
+                    invalid_records.append(
+                        {
+                            "segment_id": record.segment_id,
+                            "errors": [f"shape: {err}"],
+                        }
+                    )
 
     n_invalid = len({d["segment_id"] for d in invalid_records})
     logger.info(

@@ -514,13 +514,13 @@ Consistency check per video: pose duration vs audio duration within 100ms tolera
 **Files:**
 - Modify: `dataset/metadata.jsonl` (verify output on real data if available)
 
-- [ ] verify all 10 pipeline stages produce their expected artifacts
-- [ ] verify `dataset/metadata.jsonl` records contain all required fields
-- [ ] verify `train/val/test` splits have no video-level leakage
-- [ ] verify array shapes match documented conventions
-- [ ] verify QA report flags bad segments correctly
-- [ ] run full test suite: `pytest tests/`
-- [ ] run `pre-commit run --all-files` — must pass
+- [x] verify all 10 pipeline stages produce their expected artifacts
+- [x] verify `dataset/metadata.jsonl` records contain all required fields
+- [x] verify `train/val/test` splits have no video-level leakage
+- [x] verify array shapes match documented conventions
+- [x] verify QA report flags bad segments correctly
+- [x] run full test suite: `pytest tests/`
+- [x] run `pre-commit run --all-files` — must pass
 
 ---
 

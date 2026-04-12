@@ -99,7 +99,9 @@ def run_stage_06(
         try:
             pose_norm = np.load(seg.pose_norm_path)
         except Exception as exc:
-            logger.warning("[{}] Could not load pose_norm for segment {}: {}", seg.video_id, seg.id, exc)
+            logger.warning(
+                "[{}] Could not load pose_norm for segment {}: {}", seg.video_id, seg.id, exc
+            )
             skipped += 1
             updated_segments.append(seg)
             continue
@@ -107,7 +109,9 @@ def run_stage_06(
         try:
             features = compute_motion_features(pose_norm)
         except Exception as exc:
-            logger.warning("[{}] Feature computation failed for segment {}: {}", seg.video_id, seg.id, exc)
+            logger.warning(
+                "[{}] Feature computation failed for segment {}: {}", seg.video_id, seg.id, exc
+            )
             skipped += 1
             updated_segments.append(seg)
             continue
@@ -119,7 +123,7 @@ def run_stage_06(
     # Build feature matrix and fit scaler if we have features
     segments_with_features = [s for s in updated_segments if s.motion_features is not None]
     if segments_with_features and config.features.motion.normalize:
-        feature_dicts = [s.motion_features for s in segments_with_features]  # type: ignore[misc]
+        feature_dicts = [dict(s.motion_features or {}) for s in segments_with_features]
         matrix, keys = build_feature_matrix(feature_dicts)
         scaler = MotionFeatureScaler()
         norm_matrix = scaler.fit_transform(matrix)
@@ -138,7 +142,7 @@ def run_stage_06(
         logger.info("Stage 06 scaler saved to {}", scaler_path)
     elif segments_with_features:
         # No normalization — save raw feature vectors
-        feature_dicts = [s.motion_features for s in segments_with_features]  # type: ignore[misc]
+        feature_dicts = [dict(s.motion_features or {}) for s in segments_with_features]
         matrix, keys = build_feature_matrix(feature_dicts)
         for i, seg in enumerate(segments_with_features):
             feat_path = _feature_path(output_root, seg.id)

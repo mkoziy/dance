@@ -115,7 +115,11 @@ def run_stage_07(
         video_segments = segments_by_video[video_id]
         af = audio_by_video.get(video_id)
         if af is None:
-            logger.warning("[{}] No AudioFeatures found — skipping {} segment(s)", video_id, len(video_segments))
+            logger.warning(
+                "[{}] No AudioFeatures found — skipping {} segment(s)",
+                video_id,
+                len(video_segments),
+            )
             skipped += len(video_segments)
             updated_segments.extend(video_segments)
             continue
@@ -123,7 +127,12 @@ def run_stage_07(
         # Load mel spectrogram
         mel_path = Path(af.mel_path)
         if not mel_path.exists():
-            logger.warning("[{}] Mel file missing ({}) — skipping {} segment(s)", video_id, mel_path, len(video_segments))
+            logger.warning(
+                "[{}] Mel file missing ({}) — skipping {} segment(s)",
+                video_id,
+                mel_path,
+                len(video_segments),
+            )
             skipped += len(video_segments)
             updated_segments.extend(video_segments)
             continue
@@ -143,7 +152,7 @@ def run_stage_07(
             try:
                 waveform = load_waveform(wav_path, expected_sr=sr)
                 onset_feats = compute_onset_features(waveform, sr=sr, hop_length=hop)
-                onset_envelope = onset_feats["onset_envelope"]  # type: ignore[assignment]
+                onset_envelope = np.asarray(onset_feats["onset_envelope"], dtype=np.float32)
             except Exception as exc:
                 logger.warning("[{}] Could not compute onset envelope: {}", video_id, exc)
 

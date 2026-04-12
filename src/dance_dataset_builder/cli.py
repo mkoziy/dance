@@ -3,17 +3,21 @@
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 import time
 from collections.abc import Sequence
 from pathlib import Path
-from typing import Any, TypeVar
+from typing import Any, TypeVar, cast
 
 import orjson
 from loguru import logger
+from pydantic import BaseModel
 
 from dance_dataset_builder.config.loader import load_config
 from dance_dataset_builder.config.schema import PipelineConfig
+from dance_dataset_builder.dataset.splitter import assign_splits, write_split_assignments
+from dance_dataset_builder.dataset.text_labels import apply_text_labels, write_text_labels
 from dance_dataset_builder.domain.models import (
     AudioFeatures,
     DatasetRecord,
@@ -33,7 +37,7 @@ from dance_dataset_builder.pipelines.stage_10_qa import run_stage_10
 from dance_dataset_builder.segmentation.segmenter import build_alignment_grid_for_video
 from dance_dataset_builder.utils.alignment import check_alignment
 
-T = TypeVar("T")
+T = TypeVar("T", bound=BaseModel)
 
 _PIPELINE_ORDER = ("01", "02", "03", "05", "08", "06", "07", "09", "10")
 
@@ -84,6 +88,13 @@ def _load_segment_index(output_root: Path) -> list[Segment]:
 
 def _load_dataset_records(output_root: Path) -> list[DatasetRecord]:
     return _load_jsonl(output_root / "dataset" / "metadata.jsonl", DatasetRecord)
+
+
+def _load_cluster_report(output_root: Path) -> dict[str, Any] | None:
+    path = output_root / "artifacts" / "09_cluster_report.json"
+    if not path.exists():
+        return None
+    return cast(dict[str, Any], json.loads(path.read_text(encoding="utf-8")))
 
 
 def _segments_with_array_paths(
@@ -164,7 +175,9 @@ def _run_alignment_checks(config: PipelineConfig, output_root: Path) -> dict[str
         grid = build_alignment_grid_for_video(
             audio_features, pose_sequence, hop_length=config.beat_tracking.hop_length
         )
-        pose_duration = pose_sequence.frame_timestamps[-1] if pose_sequence.frame_timestamps else 0.0
+        pose_duration = (
+            pose_sequence.frame_timestamps[-1] if pose_sequence.frame_timestamps else 0.0
+        )
         errors = check_alignment(grid, audio_features.duration, pose_duration)
         if errors:
             issues[video_id] = errors
@@ -187,14 +200,18 @@ def _run_full_pipeline(
     feature_segments = run_stage_07(config, motion_segments, audio_index, output_root, force=force)
     records_with_features = _merge_segment_features_into_records(records, feature_segments)
     clustered_records = run_stage_09(config, records_with_features, output_root, force=force)
-    qa_result = run_stage_10(config, clustered_records, output_root, force=force)
+    split_records = assign_splits(clustered_records, config)
+    write_split_assignments(split_records, output_root)
+    labeled_records = apply_text_labels(split_records, _load_cluster_report(output_root))
+    write_text_labels(labeled_records, output_root)
+    qa_result = run_stage_10(config, labeled_records, output_root, force=force)
 
     return {
         "manifest": manifest,
         "audio_index": audio_index,
         "pose_index": pose_index,
         "segments": feature_segments,
-        "records": clustered_records,
+        "records": labeled_records,
         "qa": qa_result,
     }
 
@@ -210,7 +227,11 @@ def _run_requested_stage(
         return run_stage_03(config, _load_manifest(output_root), output_root, force=force)
     if stage == "05":
         return run_stage_05(
-            config, _load_audio_index(output_root), _load_pose_index(output_root), output_root, force=force
+            config,
+            _load_audio_index(output_root),
+            _load_pose_index(output_root),
+            output_root,
+            force=force,
         )
     if stage == "08":
         return run_stage_08(
@@ -295,7 +316,11 @@ def main(argv: Sequence[str] | None = None) -> int:
             return 0
         if args.command == "segment":
             run_stage_05(
-                config, _load_audio_index(output_root), _load_pose_index(output_root), output_root, force=force
+                config,
+                _load_audio_index(output_root),
+                _load_pose_index(output_root),
+                output_root,
+                force=force,
             )
             return 0
         if args.command == "build-dataset":
@@ -312,13 +337,25 @@ def main(argv: Sequence[str] | None = None) -> int:
             records = _load_dataset_records(output_root)
             segments = _segments_with_array_paths(_load_segment_index(output_root), records)
             motion_segments = run_stage_06(config, segments, output_root, force=force)
-            run_stage_07(config, motion_segments, _load_audio_index(output_root), output_root, force=force)
+            run_stage_07(
+                config, motion_segments, _load_audio_index(output_root), output_root, force=force
+            )
             return 0
         if args.command == "cluster":
-            run_stage_09(config, _hydrate_records_with_feature_artifacts(output_root), output_root, force=force)
+            run_stage_09(
+                config,
+                _hydrate_records_with_feature_artifacts(output_root),
+                output_root,
+                force=force,
+            )
             return 0
         if args.command == "qa":
-            run_stage_10(config, _hydrate_records_with_feature_artifacts(output_root), output_root, force=force)
+            run_stage_10(
+                config,
+                _hydrate_records_with_feature_artifacts(output_root),
+                output_root,
+                force=force,
+            )
             return 0
         if args.command == "run-all":
             if args.stage:
@@ -373,4 +410,3 @@ def build_dataset_cmd() -> int:
 
 def qa_cmd() -> int:
     return _script_main("qa")
-

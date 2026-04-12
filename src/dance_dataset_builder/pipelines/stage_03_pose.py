@@ -132,7 +132,7 @@ def run_stage_03(
     logger.info("Stage 03 starting — processing {} video(s)", len(manifest))
 
     results: list[PoseSequence] = []
-    quality_records: list[dict] = []
+    quality_records: list[dict[str, object]] = []
 
     for video_meta in manifest:
         logger.debug("Extracting pose for {}", video_meta.id)

@@ -30,16 +30,12 @@ def extract_wav(
     """
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
-    stream = ffmpeg.input(str(video_path))
-    audio = stream.audio
+    audio = ffmpeg.input(str(video_path)).audio
 
     filters: list[str] = ["aformat=channel_layouts=mono"]
     if normalize:
         filters.append("loudnorm")
 
-    audio = audio.filter_multi_output("aformat", channel_layouts="mono")  # type: ignore[assignment]
-    # Rebuild cleanly using ffmpeg-python's filter chain
-    audio = ffmpeg.input(str(video_path)).audio
     for f in filters:
         parts = f.split("=", 1)
         fname = parts[0]
@@ -105,4 +101,4 @@ def load_waveform(path: Path, expected_sr: int = 22050) -> np.ndarray:
     if len(waveform) == 0:
         raise RuntimeError(f"Waveform at {path} is empty (0 samples).")
 
-    return waveform
+    return np.asarray(waveform, dtype=np.float32)

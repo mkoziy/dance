@@ -21,10 +21,11 @@ duration             Segment duration in seconds.
 
 from __future__ import annotations
 
+from typing import Any
+
 import numpy as np
 
 from dance_dataset_builder.domain.models import Segment
-
 
 # ---------------------------------------------------------------------------
 # Slicing
@@ -38,7 +39,7 @@ def slice_segment_audio(
     beat_timestamps: list[float],
     sr: int = 22050,
     hop_length: int = 512,
-) -> dict:
+) -> dict[str, Any]:
     """Slice full-video audio arrays to the time window of *segment*.
 
     Parameters
@@ -208,7 +209,7 @@ def compute_segment_audio_features(
     if n_mel_frames >= 2 and n_mel_bins > 0:
         power = _db_to_power(local_mel)
         diff = np.diff(power, axis=0)  # [n_mel_frames-1, n_mel_bins]
-        flux = np.sqrt((diff ** 2).sum(axis=1))  # [n_mel_frames-1]
+        flux = np.sqrt((diff**2).sum(axis=1))  # [n_mel_frames-1]
         features["spectral_flux_mean"] = float(flux.mean())
         features["spectral_flux_std"] = float(flux.std())
     else:

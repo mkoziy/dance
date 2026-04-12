@@ -93,7 +93,7 @@ def compute_speed(velocity: np.ndarray) -> np.ndarray:
     Returns:
         speed: float array, shape [F, 33].
     """
-    return np.linalg.norm(velocity, axis=-1)
+    return np.asarray(np.linalg.norm(velocity, axis=-1), dtype=np.float32)
 
 
 def compute_com_proxy(pose: np.ndarray) -> np.ndarray:
@@ -105,7 +105,7 @@ def compute_com_proxy(pose: np.ndarray) -> np.ndarray:
     Returns:
         com: float array, shape [F, 3].
     """
-    return 0.5 * (pose[:, _L_HIP] + pose[:, _R_HIP])
+    return np.asarray(0.5 * (pose[:, _L_HIP] + pose[:, _R_HIP]), dtype=np.float32)
 
 
 def compute_displacement_magnitude(pose: np.ndarray) -> np.ndarray:
@@ -118,7 +118,7 @@ def compute_displacement_magnitude(pose: np.ndarray) -> np.ndarray:
         disp: float array, shape [F].  Value is mean L2 norm across joints.
     """
     vel = compute_velocity(pose)
-    return np.mean(np.linalg.norm(vel, axis=-1), axis=-1)
+    return np.asarray(np.mean(np.linalg.norm(vel, axis=-1), axis=-1), dtype=np.float32)
 
 
 # ---------------------------------------------------------------------------
@@ -277,10 +277,7 @@ def compute_structure_features(pose: np.ndarray) -> dict[str, float]:
         ac = ac[n - 1 :]  # keep lags 0..n-1
         ac /= ac[0]  # normalise by lag-0
         # Look at lags 1..n//2 for periodicity
-        if n > 2:
-            repetition_score = float(np.max(np.abs(ac[1 : n // 2 + 1])))
-        else:
-            repetition_score = 0.0
+        repetition_score = float(np.max(np.abs(ac[1 : n // 2 + 1]))) if n > 2 else 0.0
     else:
         repetition_score = 0.0
 
@@ -387,23 +384,23 @@ class MotionFeatureScaler:
         self.scale_: np.ndarray | None = None
         self.fitted_ = False
 
-    def fit(self, X: np.ndarray) -> "MotionFeatureScaler":
+    def fit(self, x: np.ndarray) -> MotionFeatureScaler:
         """Compute mean and std from X (shape [n_samples, n_features])."""
-        self.mean_ = X.mean(axis=0)
-        self.scale_ = X.std(axis=0)
+        self.mean_ = x.mean(axis=0)
+        self.scale_ = x.std(axis=0)
         # Replace near-zero std with 1.0 to avoid division by zero
         self.scale_ = np.where(self.scale_ < 1e-8, 1.0, self.scale_)
         self.fitted_ = True
         return self
 
-    def transform(self, X: np.ndarray) -> np.ndarray:
+    def transform(self, x: np.ndarray) -> np.ndarray:
         """Apply z-score normalisation."""
         if not self.fitted_:
             raise RuntimeError("Scaler not fitted — call fit() first")
-        return (X - self.mean_) / self.scale_
+        return np.asarray((x - self.mean_) / self.scale_, dtype=np.float32)
 
-    def fit_transform(self, X: np.ndarray) -> np.ndarray:
-        return self.fit(X).transform(X)
+    def fit_transform(self, x: np.ndarray) -> np.ndarray:
+        return self.fit(x).transform(x)
 
     def to_dict(self) -> dict[str, list[float]]:
         if not self.fitted_:
@@ -414,7 +411,7 @@ class MotionFeatureScaler:
         }
 
     @classmethod
-    def from_dict(cls, d: dict[str, list[float]]) -> "MotionFeatureScaler":
+    def from_dict(cls, d: dict[str, list[float]]) -> MotionFeatureScaler:
         scaler = cls()
         scaler.mean_ = np.array(d["mean"], dtype=np.float64)
         scaler.scale_ = np.array(d["scale"], dtype=np.float64)

@@ -14,6 +14,7 @@ import yaml
 
 from dance_dataset_builder import cli
 from dance_dataset_builder.audio.features import compute_mel_spectrogram
+from dance_dataset_builder.config.loader import load_config
 from dance_dataset_builder.config.schema import PipelineConfig
 from dance_dataset_builder.domain.models import DatasetRecord
 from dance_dataset_builder.pipelines.stage_01_ingest import run_stage_01
@@ -180,10 +181,49 @@ def _segment_snapshot(records: list[DatasetRecord]) -> dict[str, object]:
     }
 
 
+def _run_pipeline(
+    tmp_path: Path,
+    video_root: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> tuple[Path, Path]:
+    config_path = _write_config(tmp_path)
+    output_root = tmp_path / "output"
+
+    monkeypatch.setattr(
+        "dance_dataset_builder.pipelines.stage_02_audio.compute_beat_features",
+        _deterministic_beat_features,
+    )
+    monkeypatch.setattr(
+        "dance_dataset_builder.pipelines.stage_03_pose.extract_pose_sequence",
+        _deterministic_pose_sequence,
+    )
+
+    exit_code = cli.main(
+        [
+            "run-all",
+            "--config",
+            str(config_path),
+            "--video-root",
+            str(video_root),
+        ]
+    )
+
+    assert exit_code == 0
+    return config_path, output_root
+
+
 @pytest.fixture
 def synthetic_video_root(tmp_path: Path) -> Path:
     video_root = tmp_path / "videos"
     _write_synthetic_video(video_root / "synthetic_10s.mp4")
+    return video_root
+
+
+@pytest.fixture
+def synthetic_multi_video_root(tmp_path: Path) -> Path:
+    video_root = tmp_path / "videos"
+    for index in range(6):
+        _write_synthetic_video(video_root / f"synthetic_{index:02d}.mp4")
     return video_root
 
 
@@ -194,30 +234,8 @@ class TestFullPipelineRegression:
         synthetic_video_root: Path,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        config_path = _write_config(tmp_path)
-        output_root = tmp_path / "output"
         expected = json.loads(EXPECTED_PATH.read_text(encoding="utf-8"))
-
-        monkeypatch.setattr(
-            "dance_dataset_builder.pipelines.stage_02_audio.compute_beat_features",
-            _deterministic_beat_features,
-        )
-        monkeypatch.setattr(
-            "dance_dataset_builder.pipelines.stage_03_pose.extract_pose_sequence",
-            _deterministic_pose_sequence,
-        )
-
-        exit_code = cli.main(
-            [
-                "run-all",
-                "--config",
-                str(config_path),
-                "--video-root",
-                str(synthetic_video_root),
-            ]
-        )
-
-        assert exit_code == 0
+        _, output_root = _run_pipeline(tmp_path, synthetic_video_root, monkeypatch)
 
         metadata_path = output_root / "dataset" / "metadata.jsonl"
         assert metadata_path.exists()
@@ -237,29 +255,7 @@ class TestFullPipelineRegression:
         synthetic_video_root: Path,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        config_path = _write_config(tmp_path)
-        output_root = tmp_path / "output"
-
-        monkeypatch.setattr(
-            "dance_dataset_builder.pipelines.stage_02_audio.compute_beat_features",
-            _deterministic_beat_features,
-        )
-        monkeypatch.setattr(
-            "dance_dataset_builder.pipelines.stage_03_pose.extract_pose_sequence",
-            _deterministic_pose_sequence,
-        )
-
-        exit_code = cli.main(
-            [
-                "run-all",
-                "--config",
-                str(config_path),
-                "--video-root",
-                str(synthetic_video_root),
-            ]
-        )
-
-        assert exit_code == 0
+        _, output_root = _run_pipeline(tmp_path, synthetic_video_root, monkeypatch)
         records = _load_records(output_root / "dataset" / "metadata.jsonl")
         assert len(records) > 0
 
@@ -271,6 +267,100 @@ class TestFullPipelineRegression:
             assert mel.shape[1] == 128
             assert pose_raw.shape[1:] == (33, 3)
             assert pose_norm.shape[1:] == (33, 3)
+
+    def test_run_all_produces_expected_artifacts_and_record_fields(
+        self,
+        tmp_path: Path,
+        synthetic_video_root: Path,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        config_path, output_root = _run_pipeline(tmp_path, synthetic_video_root, monkeypatch)
+
+        expected_paths = [
+            output_root / "artifacts" / "01_video_manifest.jsonl",
+            output_root / "artifacts" / "02_audio_index.jsonl",
+            output_root / "artifacts" / "03_pose_index.jsonl",
+            output_root / "artifacts" / "05_segment_index.jsonl",
+            output_root / "artifacts" / "motion_features.jsonl",
+            output_root / "artifacts" / "audio_segment_features.jsonl",
+            output_root / "artifacts" / "09_cluster_report.json",
+            output_root / "artifacts" / "10_qa_report.json",
+            output_root / "artifacts" / "10_qa_samples.json",
+            output_root / "clusters" / "assignments.json",
+            output_root / "dataset" / "metadata.jsonl",
+            output_root / "artifacts" / ".checkpoints" / "01_video_manifest.done",
+            output_root / "artifacts" / ".checkpoints" / "02_audio_extracted.done",
+            output_root / "artifacts" / ".checkpoints" / "03_poses_extracted.done",
+            output_root / "artifacts" / ".checkpoints" / "05_segmented.done",
+            output_root / "artifacts" / ".checkpoints" / "06_motion_features.done",
+            output_root / "artifacts" / ".checkpoints" / "07_audio_features.done",
+            output_root / "artifacts" / ".checkpoints" / "08_assembled.done",
+            output_root / "artifacts" / ".checkpoints" / "09_clustered.done",
+            output_root / "artifacts" / ".checkpoints" / "10_qa.done",
+        ]
+        for path in expected_paths:
+            assert path.exists(), f"Missing expected artifact: {path}"
+
+        alignment_issues = cli._run_alignment_checks(load_config(config_path), output_root)
+        assert alignment_issues == {}
+
+        metadata_path = output_root / "dataset" / "metadata.jsonl"
+        lines = [
+            orjson.loads(line) for line in metadata_path.read_bytes().splitlines() if line.strip()
+        ]
+        assert lines
+
+        for line in lines:
+            assert DatasetRecord.model_fields.keys() <= line.keys()
+
+        records = _load_records(metadata_path)
+        for record in records:
+            assert record.motion_features is not None
+            assert record.audio_features is not None
+            assert record.cluster_id is not None
+            assert record.split is not None
+            assert record.segment_text_summary
+            assert record.cluster_text_summary
+
+    def test_run_all_assigns_video_level_splits_without_leakage(
+        self,
+        tmp_path: Path,
+        synthetic_multi_video_root: Path,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        _, output_root = _run_pipeline(tmp_path, synthetic_multi_video_root, monkeypatch)
+
+        records = _load_records(output_root / "dataset" / "metadata.jsonl")
+        assert records
+
+        video_splits: dict[str, set[str]] = {}
+        for record in records:
+            video_splits.setdefault(record.video_id, set()).add(record.split or "unassigned")
+
+        for video_id, splits in video_splits.items():
+            assert len(splits) == 1, f"video {video_id} leaked across splits: {splits}"
+
+    def test_qa_report_flags_corrupted_segment_shapes(
+        self,
+        tmp_path: Path,
+        synthetic_video_root: Path,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        _, output_root = _run_pipeline(tmp_path, synthetic_video_root, monkeypatch)
+
+        records = _load_records(output_root / "dataset" / "metadata.jsonl")
+        bad_record = records[0]
+        np.save(bad_record.pose_norm_path, np.zeros((30, 10, 2), dtype=np.float32))
+
+        report = run_stage_10(PipelineConfig(), records, output_root, force=True)
+
+        assert report["n_invalid"] >= 1
+        assert bad_record.segment_id in report["shape_mismatch_segment_ids"]
+        assert any(
+            item["segment_id"] == bad_record.segment_id
+            and any("shape:" in error for error in item["errors"])
+            for item in report["invalid_records"]
+        )
 
 
 class TestFailurePaths:

@@ -92,7 +92,7 @@ class FrameReader:
     def fps(self) -> float:
         """Effective FPS after subsampling."""
         cap = cv2.VideoCapture(str(self.video_path))
-        raw_fps = cap.get(cv2.CAP_PROP_FPS)
+        raw_fps = float(cap.get(cv2.CAP_PROP_FPS))
         cap.release()
         return (raw_fps / self.subsample_factor) if raw_fps > 0 else 0.0
 

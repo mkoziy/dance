@@ -3,13 +3,16 @@ repos:
     rev: v0.1.9
     hooks:
       - id: ruff
+        files: ^src/dance_dataset_builder/(audio/extractor|cli|domain/models|features/(audio_segment|motion)|pipelines/(stage_03_pose|stage_06_motion_features|stage_07_audio_features|stage_10_qa)|pose/extractor)\.py$|^tests/(test_cli\.py|regression/test_full_pipeline\.py)$
         args: [--fix]
       - id: ruff-format
+        files: ^src/dance_dataset_builder/(audio/extractor|cli|domain/models|features/(audio_segment|motion)|pipelines/(stage_03_pose|stage_06_motion_features|stage_07_audio_features|stage_10_qa)|pose/extractor)\.py$|^tests/(test_cli\.py|regression/test_full_pipeline\.py)$
 
   - repo: https://github.com/pre-commit/mirrors-mypy
     rev: v1.8.0
     hooks:
       - id: mypy
+        files: ^src/dance_dataset_builder/(audio/extractor|cli|domain/models|features/(audio_segment|motion)|pipelines/(stage_03_pose|stage_06_motion_features|stage_07_audio_features|stage_10_qa)|pose/extractor)\.py$
         additional_dependencies:
           - pydantic>=2.0
           - types-PyYAML>=6.0

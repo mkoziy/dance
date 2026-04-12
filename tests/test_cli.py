@@ -84,7 +84,9 @@ def make_record(video_id: str = "vid0001", segment_id: str = "vid0001_seg0000") 
 
 
 class TestRunAll:
-    def test_runs_pipeline_stages_in_order(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def test_runs_pipeline_stages_in_order(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         from dance_dataset_builder import cli
 
         config_path = write_config(tmp_path)
@@ -97,12 +99,16 @@ class TestRunAll:
             calls.append("01")
             return [{"id": "manifest"}]
 
-        def stage02(config: PipelineConfig, manifest: list[object], root: Path, *, force: bool = False):
+        def stage02(
+            config: PipelineConfig, manifest: list[object], root: Path, *, force: bool = False
+        ):
             assert manifest == [{"id": "manifest"}]
             calls.append("02")
             return [make_audio_feature()]
 
-        def stage03(config: PipelineConfig, manifest: list[object], root: Path, *, force: bool = False):
+        def stage03(
+            config: PipelineConfig, manifest: list[object], root: Path, *, force: bool = False
+        ):
             assert manifest == [{"id": "manifest"}]
             calls.append("03")
             return [make_pose_sequence()]
@@ -133,7 +139,9 @@ class TestRunAll:
             calls.append("08")
             return [make_record()]
 
-        def stage06(config: PipelineConfig, segments: list[Segment], root: Path, *, force: bool = False):
+        def stage06(
+            config: PipelineConfig, segments: list[Segment], root: Path, *, force: bool = False
+        ):
             assert segments[0].pose_norm_path.endswith("vid0001_seg0000.npy")
             calls.append("06")
             return [segments[0].model_copy(update={"motion_features": {"energy": 1.0}})]
@@ -150,14 +158,21 @@ class TestRunAll:
             calls.append("07")
             return [segments[0].model_copy(update={"audio_features": {"flux": 2.0}})]
 
-        def stage09(config: PipelineConfig, records: list[DatasetRecord], root: Path, *, force: bool = False):
+        def stage09(
+            config: PipelineConfig, records: list[DatasetRecord], root: Path, *, force: bool = False
+        ):
             assert records[0].motion_features == {"energy": 1.0}
             assert records[0].audio_features == {"flux": 2.0}
             calls.append("09")
             return [records[0].model_copy(update={"cluster_id": 3})]
 
-        def stage10(config: PipelineConfig, records: list[DatasetRecord], root: Path, *, force: bool = False):
+        def stage10(
+            config: PipelineConfig, records: list[DatasetRecord], root: Path, *, force: bool = False
+        ):
             assert records[0].cluster_id == 3
+            assert records[0].split == "train"
+            assert records[0].segment_text_summary == "segment summary"
+            assert records[0].cluster_text_summary == "cluster summary"
             calls.append("10")
             return {"status": "ok"}
 
@@ -169,6 +184,25 @@ class TestRunAll:
         monkeypatch.setattr(cli, "run_stage_06", stage06)
         monkeypatch.setattr(cli, "run_stage_07", stage07)
         monkeypatch.setattr(cli, "run_stage_09", stage09)
+        monkeypatch.setattr(
+            cli,
+            "assign_splits",
+            lambda records, config: [records[0].model_copy(update={"split": "train"})],
+        )
+        monkeypatch.setattr(cli, "write_split_assignments", lambda records, root: None)
+        monkeypatch.setattr(
+            cli,
+            "apply_text_labels",
+            lambda records, cluster_report=None: [
+                records[0].model_copy(
+                    update={
+                        "segment_text_summary": "segment summary",
+                        "cluster_text_summary": "cluster summary",
+                    }
+                )
+            ],
+        )
+        monkeypatch.setattr(cli, "write_text_labels", lambda records, root: None)
         monkeypatch.setattr(cli, "run_stage_10", stage10)
 
         exit_code = cli.main(
@@ -262,6 +296,10 @@ class TestRunAll:
         monkeypatch.setattr(cli, "run_stage_06", record("06"))
         monkeypatch.setattr(cli, "run_stage_07", record("07"))
         monkeypatch.setattr(cli, "run_stage_09", record("09"))
+        monkeypatch.setattr(cli, "assign_splits", lambda records, config: records)
+        monkeypatch.setattr(cli, "write_split_assignments", lambda records, root: None)
+        monkeypatch.setattr(cli, "apply_text_labels", lambda records, cluster_report=None: records)
+        monkeypatch.setattr(cli, "write_text_labels", lambda records, root: None)
         monkeypatch.setattr(cli, "run_stage_10", record("10"))
 
         exit_code = cli.main(
@@ -335,7 +373,9 @@ class TestIntegrationStyleRunAll:
             manifest_path.write_text('{"id":"vid0001"}\n', encoding="utf-8")
             return [{"id": "vid0001"}]
 
-        def stage02(cfg: PipelineConfig, manifest: list[object], root: Path, *, force: bool = False):
+        def stage02(
+            cfg: PipelineConfig, manifest: list[object], root: Path, *, force: bool = False
+        ):
             (root / "audio").mkdir(parents=True, exist_ok=True)
             (root / "audio" / "vid0001.wav").write_bytes(b"wav")
             (root / "features" / "audio").mkdir(parents=True, exist_ok=True)
@@ -343,7 +383,9 @@ class TestIntegrationStyleRunAll:
             (root / "artifacts" / "02_audio_index.jsonl").write_text("audio\n", encoding="utf-8")
             return [make_audio_feature()]
 
-        def stage03(cfg: PipelineConfig, manifest: list[object], root: Path, *, force: bool = False):
+        def stage03(
+            cfg: PipelineConfig, manifest: list[object], root: Path, *, force: bool = False
+        ):
             (root / "poses" / "raw").mkdir(parents=True, exist_ok=True)
             (root / "poses" / "normalized").mkdir(parents=True, exist_ok=True)
             (root / "poses" / "raw" / "vid0001.npy").write_bytes(b"raw")
@@ -361,7 +403,9 @@ class TestIntegrationStyleRunAll:
         ):
             (root / "segments").mkdir(parents=True, exist_ok=True)
             (root / "segments" / "vid0001.json").write_text("[]", encoding="utf-8")
-            (root / "artifacts" / "05_segment_index.jsonl").write_text("segment\n", encoding="utf-8")
+            (root / "artifacts" / "05_segment_index.jsonl").write_text(
+                "segment\n", encoding="utf-8"
+            )
             return [make_segment()]
 
         def stage08(
@@ -377,7 +421,9 @@ class TestIntegrationStyleRunAll:
             (root / "dataset" / "metadata.jsonl").write_text("record\n", encoding="utf-8")
             return [make_record()]
 
-        def stage06(cfg: PipelineConfig, segments: list[Segment], root: Path, *, force: bool = False):
+        def stage06(
+            cfg: PipelineConfig, segments: list[Segment], root: Path, *, force: bool = False
+        ):
             (root / "features" / "motion").mkdir(parents=True, exist_ok=True)
             (root / "features" / "motion" / "vid0001_seg0000.npy").write_bytes(b"motion")
             return [segments[0].model_copy(update={"motion_features": {"energy": 1.0}})]
@@ -394,13 +440,17 @@ class TestIntegrationStyleRunAll:
             (root / "features" / "segment_audio" / "vid0001_seg0000.npy").write_bytes(b"audio")
             return [segments[0].model_copy(update={"audio_features": {"flux": 2.0}})]
 
-        def stage09(cfg: PipelineConfig, records: list[DatasetRecord], root: Path, *, force: bool = False):
+        def stage09(
+            cfg: PipelineConfig, records: list[DatasetRecord], root: Path, *, force: bool = False
+        ):
             (root / "clusters").mkdir(parents=True, exist_ok=True)
             (root / "clusters" / "assignments.json").write_text("{}", encoding="utf-8")
             (root / "artifacts" / "09_cluster_report.json").write_text("{}", encoding="utf-8")
             return [records[0].model_copy(update={"cluster_id": 1})]
 
-        def stage10(cfg: PipelineConfig, records: list[DatasetRecord], root: Path, *, force: bool = False):
+        def stage10(
+            cfg: PipelineConfig, records: list[DatasetRecord], root: Path, *, force: bool = False
+        ):
             (root / "artifacts" / "10_qa_report.json").write_text("{}", encoding="utf-8")
             (root / "artifacts" / "10_qa_samples.json").write_text("{}", encoding="utf-8")
             return {"status": "ok"}
@@ -415,7 +465,9 @@ class TestIntegrationStyleRunAll:
         monkeypatch.setattr(cli, "run_stage_09", stage09)
         monkeypatch.setattr(cli, "run_stage_10", stage10)
 
-        exit_code = cli.main(["run-all", "--config", str(config_path), "--video-root", str(video_root)])
+        exit_code = cli.main(
+            ["run-all", "--config", str(config_path), "--video-root", str(video_root)]
+        )
 
         assert exit_code == 0
         assert (output_root / "artifacts" / "01_video_manifest.jsonl").exists()

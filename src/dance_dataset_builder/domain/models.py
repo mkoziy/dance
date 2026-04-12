@@ -24,14 +24,15 @@ Coordinate conventions
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, cast
 
 import orjson
 from pydantic import BaseModel, ConfigDict, field_validator
 
 
 def _orjson_dumps(v: Any, *, default: Any = None) -> str:
-    return orjson.dumps(v, default=default).decode()
+    payload = cast(bytes, orjson.dumps(v, default=default))
+    return payload.decode()
 
 
 class _Base(BaseModel):
@@ -42,10 +43,10 @@ class _Base(BaseModel):
 
     def model_dump_json_bytes(self) -> bytes:
         """Serialise to JSON bytes via orjson (faster than built-in)."""
-        return orjson.dumps(self.model_dump())
+        return cast(bytes, orjson.dumps(self.model_dump()))
 
     @classmethod
-    def model_from_json_bytes(cls, data: bytes) -> "Any":
+    def model_from_json_bytes(cls, data: bytes) -> Any:
         return cls.model_validate(orjson.loads(data))
 
 
