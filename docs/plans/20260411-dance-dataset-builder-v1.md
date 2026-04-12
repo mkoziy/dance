@@ -325,18 +325,18 @@ Consistency check per video: pose duration vs audio duration within 100ms tolera
 - Create: `tests/segmentation/test_filter.py`
 - Create: `tests/pipelines/test_stage_05.py`
 
-- [ ] implement `build_alignment_grid_for_video(audio_features, pose_sequence) -> AlignmentGrid`
-- [ ] call `check_alignment(grid, ...)` at the start of segmentation — skip video and log warning if errors returned
-- [ ] implement `segment_video(grid, audio_features, video_metadata, beats_per_segment, stride) -> list[Segment]`
-- [ ] support overlap modes: no overlap (stride=beats_per_segment), sliding (stride=4), custom stride from config
-- [ ] assign segment ids as `{video_id}_seg{index:04d}`
-- [ ] implement `filter_segment(segment, grid, pose_raw, config) -> bool` checking: joint visibility, min duration, beat confidence, dancer visibility
-- [ ] implement `run_stage_05(config, audio_index, pose_index, output_root) -> list[Segment]` writing per-video segment JSON, `artifacts/05_segment_index.jsonl`, checkpoint
-- [ ] write unit tests for segmentation logic (correct beat slicing, segment count for known BPM)
-- [ ] write unit tests for overlap/stride modes
-- [ ] write unit tests for quality filter (each rejection threshold)
-- [ ] write integration test: segment fixture video, verify segment count and timestamp correctness
-- [ ] run tests — must pass before task 9
+- [x] implement `build_alignment_grid_for_video(audio_features, pose_sequence) -> AlignmentGrid`
+- [x] call `check_alignment(grid, ...)` at the start of segmentation — skip video and log warning if errors returned
+- [x] implement `segment_video(grid, audio_features, video_metadata, beats_per_segment, stride) -> list[Segment]`
+- [x] support overlap modes: no overlap (stride=beats_per_segment), sliding (stride=4), custom stride from config
+- [x] assign segment ids as `{video_id}_seg{index:04d}`
+- [x] implement `filter_segment(segment, grid, pose_raw, config) -> bool` checking: joint visibility, min duration, beat confidence, dancer visibility
+- [x] implement `run_stage_05(config, audio_index, pose_index, output_root) -> list[Segment]` writing per-video segment JSON, `artifacts/05_segment_index.jsonl`, checkpoint
+- [x] write unit tests for segmentation logic (correct beat slicing, segment count for known BPM)
+- [x] write unit tests for overlap/stride modes
+- [x] write unit tests for quality filter (each rejection threshold)
+- [x] write integration test: segment fixture video, verify segment count and timestamp correctness
+- [x] run tests — must pass before task 9
 
 ---
 
