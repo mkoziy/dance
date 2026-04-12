@@ -1,0 +1,203 @@
+"""Dataset assembly helpers.
+
+Provides utilities to:
+- Slice per-segment pose and mel arrays from full-video arrays and write them
+  to disk, returning an updated Segment with filled-in paths.
+- Assemble a DatasetRecord from a Segment and its source AudioFeatures /
+  PoseSequence metadata.
+- Validate a DatasetRecord for missing paths, bad timestamps, and NaN values.
+"""
+
+from __future__ import annotations
+
+import math
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+
+from dance_dataset_builder.domain.models import (
+    AudioFeatures,
+    DatasetRecord,
+    PoseSequence,
+    Segment,
+)
+from dance_dataset_builder.utils.alignment import AlignmentGrid, mel_frames_for_beats
+
+
+def save_segment_arrays(
+    segment: Segment,
+    grid: AlignmentGrid,
+    pose_raw: np.ndarray,
+    pose_norm: np.ndarray,
+    mel: np.ndarray,
+    output_root: Path,
+) -> Segment:
+    """Slice and save per-segment pose and mel arrays.
+
+    Pose arrays are sliced using the frame indices already stored in the
+    Segment (``frame_start`` / ``frame_end``).  The mel spectrogram is sliced
+    using beat-level alignment via ``mel_frames_for_beats`` so no resampling
+    is needed — each stream stays at its native frame rate.
+
+    Parameters
+    ----------
+    segment:
+        Segment record whose ``frame_start`` / ``frame_end`` and
+        ``beat_start`` / ``beat_end`` index into the full-video arrays.
+    grid:
+        AlignmentGrid for this video, used to map beat positions to mel
+        frame indices.
+    pose_raw:
+        Full-video raw pose array, shape ``[F, 33, 3]``.
+    pose_norm:
+        Full-video normalised pose array, shape ``[F, 33, 3]``.
+    mel:
+        Full-video mel spectrogram, shape ``[mel_frames, mel_bins]``.
+    output_root:
+        Pipeline output root; arrays are written under
+        ``poses/raw/``, ``poses/normalized/``, and ``features/audio/``.
+
+    Returns
+    -------
+    Segment
+        A copy of *segment* with ``pose_raw_path``, ``pose_norm_path``, and
+        ``mel_path`` filled in.
+    """
+    seg_id = segment.id
+
+    # --- pose slices (stay at video fps) ---
+    pose_raw_slice = pose_raw[segment.frame_start : segment.frame_end]
+    pose_norm_slice = pose_norm[segment.frame_start : segment.frame_end]
+
+    # --- mel slice (stay at mel frame rate) ---
+    mel_slice = mel_frames_for_beats(grid, segment.beat_start, segment.beat_end)
+    mel_slice_arr = mel[mel_slice.start : mel_slice.stop]
+
+    # --- output directories ---
+    poses_raw_dir = output_root / "poses" / "raw"
+    poses_norm_dir = output_root / "poses" / "normalized"
+    features_audio_dir = output_root / "features" / "audio"
+
+    poses_raw_dir.mkdir(parents=True, exist_ok=True)
+    poses_norm_dir.mkdir(parents=True, exist_ok=True)
+    features_audio_dir.mkdir(parents=True, exist_ok=True)
+
+    # --- write arrays ---
+    pose_raw_path = poses_raw_dir / f"{seg_id}.npy"
+    pose_norm_path = poses_norm_dir / f"{seg_id}.npy"
+    mel_path = features_audio_dir / f"{seg_id}.npy"
+
+    np.save(pose_raw_path, pose_raw_slice)
+    np.save(pose_norm_path, pose_norm_slice)
+    np.save(mel_path, mel_slice_arr)
+
+    return segment.model_copy(
+        update={
+            "pose_raw_path": str(pose_raw_path),
+            "pose_norm_path": str(pose_norm_path),
+            "mel_path": str(mel_path),
+        }
+    )
+
+
+def assemble_record(
+    segment: Segment,
+    audio_features: AudioFeatures,
+    pose_sequence: PoseSequence,
+) -> DatasetRecord:
+    """Build a DatasetRecord from a Segment and its source metadata.
+
+    The segment is expected to have its array paths already populated (e.g.
+    after ``save_segment_arrays``).
+
+    Parameters
+    ----------
+    segment:
+        Segment with paths filled in.
+    audio_features:
+        AudioFeatures for the segment's video (not currently used to populate
+        additional fields but kept for future extensibility).
+    pose_sequence:
+        PoseSequence for the segment's video (same note).
+
+    Returns
+    -------
+    DatasetRecord
+    """
+    return DatasetRecord(
+        segment_id=segment.id,
+        video_id=segment.video_id,
+        time_start=segment.time_start,
+        time_end=segment.time_end,
+        bpm=segment.bpm,
+        beat_timestamps=segment.beat_timestamps,
+        mel_path=segment.mel_path,
+        pose_raw_path=segment.pose_raw_path,
+        pose_norm_path=segment.pose_norm_path,
+        motion_features=segment.motion_features,
+        audio_features=segment.audio_features,
+        cluster_id=segment.cluster_id,
+        split=segment.split,
+        qa=segment.qa,
+    )
+
+
+def _check_nan_dict(d: dict[str, Any], label: str) -> list[str]:
+    """Return error strings for any NaN float values in *d*."""
+    errors: list[str] = []
+    for k, v in d.items():
+        if isinstance(v, float) and math.isnan(v):
+            errors.append(f"{label}[{k!r}] is NaN")
+    return errors
+
+
+def validate_record(record: DatasetRecord) -> list[str]:
+    """Validate a DatasetRecord for common quality issues.
+
+    Checks:
+    - Non-empty array paths (``mel_path``, ``pose_raw_path``, ``pose_norm_path``)
+    - ``time_end > time_start``
+    - ``bpm > 0``
+    - Non-empty ``beat_timestamps``
+    - No NaN values in ``motion_features`` or ``audio_features`` dicts
+
+    Parameters
+    ----------
+    record:
+        DatasetRecord to validate.
+
+    Returns
+    -------
+    list[str]
+        Empty list if the record is valid; otherwise one or more human-readable
+        error strings.
+    """
+    errors: list[str] = []
+
+    if not record.mel_path:
+        errors.append("mel_path is empty")
+    if not record.pose_raw_path:
+        errors.append("pose_raw_path is empty")
+    if not record.pose_norm_path:
+        errors.append("pose_norm_path is empty")
+
+    if record.time_end <= record.time_start:
+        errors.append(
+            f"time_end ({record.time_end}) must be greater than "
+            f"time_start ({record.time_start})"
+        )
+
+    if record.bpm <= 0:
+        errors.append(f"bpm ({record.bpm}) must be positive")
+
+    if not record.beat_timestamps:
+        errors.append("beat_timestamps is empty")
+
+    if record.motion_features:
+        errors.extend(_check_nan_dict(record.motion_features, "motion_features"))
+
+    if record.audio_features:
+        errors.extend(_check_nan_dict(record.audio_features, "audio_features"))
+
+    return errors

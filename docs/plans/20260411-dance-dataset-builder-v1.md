@@ -350,16 +350,16 @@ Consistency check per video: pose duration vs audio duration within 100ms tolera
 - Create: `tests/dataset/test_writer.py`
 - Create: `tests/pipelines/test_stage_08.py`
 
-- [ ] implement `save_segment_arrays(segment, grid, pose_raw, pose_norm, mel, output_root)` — slice and write `.npy` files, update segment paths; pose stays at video fps, mel stays at its own frame rate — alignment is handled at beat level via `AlignmentGrid`, not by resampling either stream
-- [ ] implement `assemble_record(segment, audio_features, pose_sequence) -> DatasetRecord`
-- [ ] implement `validate_record(record: DatasetRecord) -> list[str]` — check non-null paths, valid timestamps, non-NaN features
-- [ ] implement `write_jsonl(records: list[DatasetRecord], path: Path)` using orjson
-- [ ] implement `run_stage_08(config, segments, audio_index, pose_index, output_root)` writing `dataset/metadata.jsonl`, checkpoint
-- [ ] write unit tests for array slicing (shape assertions per segment)
-- [ ] write unit tests for record validation (each failure condition)
-- [ ] write unit tests for JSONL round-trip (write then read, field equality)
-- [ ] write integration test: run stages 1–8 on fixture video, verify `dataset/metadata.jsonl` exists with correct record count and shapes
-- [ ] run tests — must pass before Phase 2
+- [x] implement `save_segment_arrays(segment, grid, pose_raw, pose_norm, mel, output_root)` — slice and write `.npy` files, update segment paths; pose stays at video fps, mel stays at its own frame rate — alignment is handled at beat level via `AlignmentGrid`, not by resampling either stream
+- [x] implement `assemble_record(segment, audio_features, pose_sequence) -> DatasetRecord`
+- [x] implement `validate_record(record: DatasetRecord) -> list[str]` — check non-null paths, valid timestamps, non-NaN features
+- [x] implement `write_jsonl(records: list[DatasetRecord], path: Path)` using orjson
+- [x] implement `run_stage_08(config, segments, audio_index, pose_index, output_root)` writing `dataset/metadata.jsonl`, checkpoint
+- [x] write unit tests for array slicing (shape assertions per segment)
+- [x] write unit tests for record validation (each failure condition)
+- [x] write unit tests for JSONL round-trip (write then read, field equality)
+- [x] write integration test: run stages 1–8 on fixture video, verify `dataset/metadata.jsonl` exists with correct record count and shapes
+- [x] run tests — must pass before Phase 2
 
 ---
 
