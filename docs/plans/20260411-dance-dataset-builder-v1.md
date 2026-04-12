@@ -427,14 +427,14 @@ Consistency check per video: pose duration vs audio duration within 100ms tolera
 - Create: `src/dance_dataset_builder/pipelines/stage_10_qa.py`
 - Create: `tests/pipelines/test_stage_10.py`
 
-- [ ] implement dataset validation: check missing files, broken paths, NaNs, empty segments, bad timestamps, shape mismatches
-- [ ] implement statistical QA report: video count, segment count, segment duration histogram, BPM distribution, pose confidence distribution
-- [ ] implement spot-check sampler: randomly sample from low confidence, high motion, each cluster, each BPM band
-- [ ] implement `run_stage_10(config, records, output_root)` writing `artifacts/10_qa_report.json`, `artifacts/10_qa_samples.json`, checkpoint
-- [ ] write unit tests for NaN detection
-- [ ] write unit tests for broken path detection
-- [ ] write unit tests for sampler (coverage across strata)
-- [ ] run tests — must pass before task 13
+- [x] implement dataset validation: check missing files, broken paths, NaNs, empty segments, bad timestamps, shape mismatches
+- [x] implement statistical QA report: video count, segment count, segment duration histogram, BPM distribution, pose confidence distribution
+- [x] implement spot-check sampler: randomly sample from low confidence, high motion, each cluster, each BPM band
+- [x] implement `run_stage_10(config, records, output_root)` writing `artifacts/10_qa_report.json`, `artifacts/10_qa_samples.json`, checkpoint
+- [x] write unit tests for NaN detection
+- [x] write unit tests for broken path detection
+- [x] write unit tests for sampler (coverage across strata)
+- [x] run tests — must pass before task 13
 
 ---
 
