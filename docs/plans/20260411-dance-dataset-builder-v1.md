@@ -411,13 +411,13 @@ Consistency check per video: pose duration vs audio duration within 100ms tolera
 - Create: `src/dance_dataset_builder/pipelines/stage_09_cluster.py`
 - Create: `tests/clustering/test_kmeans.py`
 
-- [ ] implement feature matrix builder: assemble motion features into `[n_segments, n_features]` matrix
-- [ ] implement KMeans clustering with configurable k and random seed
-- [ ] implement cluster evaluation: count, centroid summary, nearest examples, variance stats per cluster
-- [ ] implement `run_stage_09(config, records, output_root)` writing `clusters/assignments.json`, `artifacts/09_cluster_report.json`, updating records with `cluster_id`, checkpoint
-- [ ] write unit tests for feature matrix assembly (shape, no NaNs)
-- [ ] write unit tests for cluster assignment (every segment assigned, valid cluster_id range)
-- [ ] run tests — must pass before task 13
+- [x] implement feature matrix builder: assemble motion features into `[n_segments, n_features]` matrix
+- [x] implement KMeans clustering with configurable k and random seed
+- [x] implement cluster evaluation: count, centroid summary, nearest examples, variance stats per cluster
+- [x] implement `run_stage_09(config, records, output_root)` writing `clusters/assignments.json`, `artifacts/09_cluster_report.json`, updating records with `cluster_id`, checkpoint
+- [x] write unit tests for feature matrix assembly (shape, no NaNs)
+- [x] write unit tests for cluster assignment (every segment assigned, valid cluster_id range)
+- [x] run tests — must pass before task 13
 
 ---
 
