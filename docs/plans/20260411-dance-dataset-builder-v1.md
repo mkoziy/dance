@@ -465,12 +465,12 @@ Consistency check per video: pose duration vs audio duration within 100ms tolera
 - Create: `src/dance_dataset_builder/dataset/text_labels.py`
 - Create: `tests/dataset/test_text_labels.py`
 
-- [ ] implement rule-based segment descriptor from motion features (e.g. "side-to-side movement with moderate arm activity")
-- [ ] implement cluster-level descriptor from centroid statistics
-- [ ] add `segment_text_summary` and `cluster_text_summary` fields to `DatasetRecord`
-- [ ] write updated records to `dataset/metadata.jsonl`
-- [ ] write unit tests for descriptor generation (each feature combination → expected text tokens)
-- [ ] run tests — must pass before task 16
+- [x] implement rule-based segment descriptor from motion features (e.g. "side-to-side movement with moderate arm activity")
+- [x] implement cluster-level descriptor from centroid statistics
+- [x] add `segment_text_summary` and `cluster_text_summary` fields to `DatasetRecord`
+- [x] write updated records to `dataset/metadata.jsonl`
+- [x] write unit tests for descriptor generation (each feature combination → expected text tokens)
+- [x] run tests — must pass before task 16
 
 ---
 
