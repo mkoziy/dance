@@ -444,14 +444,14 @@ Consistency check per video: pose duration vs audio duration within 100ms tolera
 - Create: `src/dance_dataset_builder/dataset/splitter.py`
 - Create: `tests/dataset/test_splitter.py`
 
-- [ ] implement video-level splitting (not segment-level, to avoid leakage)
-- [ ] implement stratification heuristics: balance by BPM quartile, duration bucket, cluster_id distribution (cluster assignments are available at this point)
-- [ ] implement `assign_splits(records, config) -> list[DatasetRecord]` updating `split` field
-- [ ] write split assignments back to `dataset/metadata.jsonl`
-- [ ] write unit tests for no-leakage (no video appears in two splits)
-- [ ] write unit tests for stratification (BPM balance within tolerance)
-- [ ] write unit tests for split ratio enforcement
-- [ ] run tests — must pass before Phase 3
+- [x] implement video-level splitting (not segment-level, to avoid leakage)
+- [x] implement stratification heuristics: balance by BPM quartile, duration bucket, cluster_id distribution (cluster assignments are available at this point)
+- [x] implement `assign_splits(records, config) -> list[DatasetRecord]` updating `split` field
+- [x] write split assignments back to `dataset/metadata.jsonl`
+- [x] write unit tests for no-leakage (no video appears in two splits)
+- [x] write unit tests for stratification (BPM balance within tolerance)
+- [x] write unit tests for split ratio enforcement
+- [x] run tests — must pass before Phase 3
 
 ---
 
