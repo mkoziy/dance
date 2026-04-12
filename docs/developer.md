@@ -1,0 +1,253 @@
+# Developer Notes
+
+## Architecture
+
+The codebase is a plain Python pipeline with stage-specific modules and a thin
+CLI orchestrator.
+
+Top-level packages:
+
+- `config/`: pydantic schema and YAML loader
+- `domain/`: canonical data contracts
+- `io/`: filesystem scanning and ffprobe metadata extraction
+- `audio/`: waveform extraction and full-video audio features
+- `pose/`: frame decoding, pose extraction, normalization, QA metrics
+- `segmentation/`: beat-aligned segment generation and filtering
+- `features/`: per-segment motion and audio descriptors
+- `dataset/`: record assembly, split assignment, weak text labels, JSONL writing
+- `clustering/`: feature-matrix assembly, KMeans, reporting
+- `pipelines/`: stage entrypoints and checkpoint handling
+- `utils/`: alignment helpers shared across stages
+
+The CLI entrypoint is `src/dance_dataset_builder/cli.py`.
+
+## Core Contracts
+
+Primary models are defined in `src/dance_dataset_builder/domain/models.py`.
+
+`VideoMetadata`
+- Source file metadata from ffprobe.
+- Fields: `id`, `path`, `duration`, `width`, `height`, `fps`, `codec`,
+  `has_audio`.
+
+`AudioFeatures`
+- Video-level audio artefact index.
+- Fields: `video_id`, `sample_rate`, `duration`, `bpm`, `beat_timestamps`,
+  `mel_path`.
+
+`PoseSequence`
+- Full-video pose artefact index.
+- Fields: `video_id`, `fps`, `n_frames`, `frame_timestamps`, `raw_path`,
+  `norm_path`.
+
+`Segment`
+- Beat-aligned central record produced by segmentation.
+- Includes beat range, time range, frame range, per-segment array paths, and
+  optional feature/cluster/QA annotations.
+
+`DatasetRecord`
+- Training-facing merged record written to `dataset/metadata.jsonl`.
+- Adds `segment_text_summary` and `cluster_text_summary` on top of the segment,
+  feature, split, and QA fields.
+
+`QAMetrics`
+- `visible_joint_ratio`
+- `consecutive_dropout_ratio`
+- `avg_confidence`
+- `feet_visible`
+- `torso_visible`
+
+## Coordinate And Timing Conventions
+
+Pose source:
+
+- MediaPipe `pose_world_landmarks`
+- 33 joints
+- metric 3D coordinates in metres
+
+Coordinate rules:
+
+- world space is right-handed and `y` is up
+- raw poses are stored in MediaPipe world coordinates
+- normalized poses are translated so the hip midpoint is at the origin
+- normalized poses are scaled so torso length is `1.0`
+- all three axes are preserved; this is not a 2D projection
+
+Timing rules:
+
+- frame timestamps come from decoded frame PTS values
+- mel frames live on the `hop_length / sample_rate` grid
+- beat timestamps come from `librosa.beat.beat_track`
+- segment alignment is beat-based, not resampling-based
+
+`AlignmentGrid` in `src/dance_dataset_builder/utils/alignment.py` is the shared
+time bridge between:
+
+- pose frames
+- mel frames
+- beat timestamps
+
+It exposes helpers for beat-to-frame and beat-to-mel slicing plus duration
+consistency checks.
+
+## Tensor Shapes
+
+- waveform: `[samples]`
+- mel spectrogram: `[frames, mel_bins]`
+- raw pose: `[F, 33, 3]`
+- normalized pose: `[F, 33, 3]`
+- confidence: `[F, 33]`
+
+The model-facing arrays stored in metadata are:
+
+- `mel_path`: `[T_mel, 128]` with default config
+- `pose_raw_path`: `[T_pose, 33, 3]`
+- `pose_norm_path`: `[T_pose, 33, 3]`
+
+`T_mel` and `T_pose` may differ for the same segment.
+
+## Config Surface
+
+The top-level `PipelineConfig` groups configuration into:
+
+- `ingestion`
+- `audio`
+- `beat_tracking`
+- `pose`
+- `segmentation`
+- `features`
+- `clustering`
+- `dataset`
+- `reproducibility`
+- `downstream`
+
+Notable defaults from `configs/v1.yaml`:
+
+- `audio.sample_rate = 22050`
+- `beat_tracking.hop_length = 512`
+- `beat_tracking.n_mel_bins = 128`
+- `segmentation.beats_per_segment = 8`
+- `segmentation.stride = 8`
+- `clustering.n_clusters = 16`
+- `dataset.train_ratio = 0.8`
+- `dataset.val_ratio = 0.1`
+- `dataset.test_ratio = 0.1`
+
+## Stage Contracts
+
+`stage_01_ingest`
+- input: video root
+- output: `VideoMetadata[]`, `artifacts/01_video_manifest.jsonl`
+
+`stage_02_audio`
+- input: manifest
+- output: `AudioFeatures[]`, extracted WAVs, video-level mel arrays,
+  `artifacts/02_audio_index.jsonl`
+
+`stage_03_pose`
+- input: manifest
+- output: `PoseSequence[]`, raw and normalized pose arrays,
+  `artifacts/03_pose_index.jsonl`, `artifacts/03_pose_quality.jsonl`
+
+`stage_05_segment`
+- input: audio index + pose index
+- output: `Segment[]`, per-video segment JSON, `artifacts/05_segment_index.jsonl`
+
+`stage_08_assemble`
+- input: segments + audio index + pose index
+- output: per-segment mel/pose arrays, `dataset/metadata.jsonl`
+
+`stage_06_motion_features`
+- input: segments with array paths
+- output: motion feature dicts attached to segments, `features/motion/`,
+  `artifacts/motion_features.jsonl`
+
+`stage_07_audio_features`
+- input: segments + audio index
+- output: audio feature dicts attached to segments, `features/segment_audio/`,
+  `artifacts/audio_segment_features.jsonl`
+
+`stage_09_cluster`
+- input: records with features
+- output: records with `cluster_id`, `clusters/assignments.json`,
+  `artifacts/09_cluster_report.json`
+
+`stage_10_qa`
+- input: records
+- output: `artifacts/10_qa_report.json`, `artifacts/10_qa_samples.json`
+
+The CLI then applies:
+
+- `assign_splits()` for video-level train/val/test assignment
+- `apply_text_labels()` for weak natural-language labels
+
+## Feature Formulas
+
+Motion features in `src/dance_dataset_builder/features/motion.py`:
+
+- velocity: finite differences over normalized pose coordinates
+- acceleration: finite differences over velocity
+- speed: L2 norm of velocity per joint
+- center-of-mass proxy: midpoint of left and right hip joints
+- displacement magnitude: mean per-joint frame-to-frame displacement
+
+Aggregate motion descriptors:
+
+- `lateral_motion`: variance of CoM `x`
+- `vertical_motion`: variance of CoM `y`
+- `total_motion_energy`: sum of squared per-joint speeds
+- `mean_speed`: mean framewise average joint speed
+- `speed_variance`: variance of framewise average joint speed
+- `movement_density`: fraction of frames with displacement above `0.01`
+
+Body-part descriptors:
+
+- `arm_activity`: mean wrist speed
+- `arm_height`: mean wrist height relative to shoulder midpoint
+- `leg_activity`: mean ankle speed
+- `step_frequency_proxy`: zero-crossing rate of left/right ankle height delta
+- `torso_sway`: variance of shoulder-midpoint `x`
+- `hip_motion_amplitude`: range of hip-midpoint magnitude
+
+Structure descriptors:
+
+- repetition score from autocorrelation
+- left/right alternation
+- symmetry score
+- stationarity versus travel
+
+Audio segment features in `src/dance_dataset_builder/features/audio_segment.py`:
+
+- `mean_rms_db`: mean mel power in dB
+- `mean_energy`: mean linear-power energy over mel bins
+- `onset_density`: thresholded onset count divided by segment duration
+- `beat_regularity`: std of inter-beat intervals
+- `tempo_stability`: `1 / (1 + CV(IBI))`
+- `spectral_centroid_mean` and `spectral_centroid_std`
+- `spectral_flux_mean` and `spectral_flux_std`
+- `n_beats`
+- `n_mel_frames`
+- `duration`
+
+## Split And Label Semantics
+
+Splits are assigned at the video level to prevent leakage. The splitter uses:
+
+- median segment BPM per video, bucketed by quartile
+- dominant `cluster_id` per video
+- seeded shuffle with configured split ratios
+
+Weak labels are rule-based summaries derived from motion features and cluster
+centroids. They are descriptive metadata, not authoritative annotations.
+
+## Validation Expectations
+
+Routine verification commands:
+
+```bash
+pytest tests/
+pre-commit run --all-files
+```
+
+For targeted work, prefer the smallest relevant test module before the full
+suite.

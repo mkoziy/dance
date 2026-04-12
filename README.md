@@ -1,0 +1,154 @@
+# Dance Dataset Builder
+
+Build a training-ready dance dataset from a directory of source videos. The
+pipeline extracts audio and 3D poses, aligns them on a shared timing grid,
+segments each video on beat boundaries, computes motion and audio descriptors,
+clusters segments, assigns train/val/test splits, and writes metadata for
+downstream model training.
+
+The intended V2 consumer is an audio-conditioned motion model trained on pairs
+of mel spectrogram windows and normalized pose sequences.
+
+## Requirements
+
+- Python 3.10+
+- `ffmpeg` and `ffprobe` available on `PATH`
+- MediaPipe-compatible CPU environment
+
+## Installation
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
+pip install -e ".[dev]"
+pre-commit install
+```
+
+## Configuration
+
+The default config lives at `configs/v1.yaml`.
+
+Key defaults:
+
+- audio sample rate: `22050`
+- mel hop length: `512`
+- mel bins: `128`
+- beats per segment: `8`
+- clustering: `16` clusters
+- dataset split ratios: `0.8 / 0.1 / 0.1`
+
+`output_root` controls where artefacts, arrays, and dataset metadata are
+written.
+
+## Pipeline Stages
+
+The CLI orchestrates these stages in order:
+
+1. `01` ingest video metadata into `artifacts/01_video_manifest.jsonl`
+2. `02` extract WAV audio and video-level mel/beat features
+3. `03` extract MediaPipe world-coordinate poses and normalized poses
+4. `04` run alignment checks between audio and pose timelines
+5. `05` segment videos into beat-aligned training examples
+6. `08` write per-segment arrays and dataset metadata
+7. `06` compute motion features for each segment
+8. `07` compute segment-level audio features
+9. `09` cluster segments
+10. `10` run dataset QA
+
+The current `run-all` order in code is `01 -> 02 -> 03 -> 05 -> 08 -> 06 ->
+07 -> 09 -> 10`, with split assignment and weak text labels applied after
+clustering and before QA.
+
+Each stage writes a checkpoint sentinel under
+`<output_root>/artifacts/.checkpoints/` and is skipped on rerun unless
+`--force` is passed.
+
+## CLI Usage
+
+Run the full pipeline:
+
+```bash
+dance-pipeline run-all --config configs/v1.yaml --video-root ./videos
+```
+
+Run a single stage through the orchestrator:
+
+```bash
+dance-pipeline run-all --config configs/v1.yaml --video-root ./videos --stage 05
+```
+
+Force a stage or full rerun:
+
+```bash
+dance-pipeline run-all --config configs/v1.yaml --video-root ./videos --force
+```
+
+Standalone entrypoints are also exposed:
+
+- `scan-videos --config ... --video-root ...`
+- `extract-audio --config ...`
+- `extract-pose --config ...`
+- `align --config ...`
+- `segment --config ...`
+- `build-dataset --config ...`
+- `compute-features --config ...`
+- `cluster --config ...`
+- `qa --config ...`
+
+## Output Layout
+
+Typical output tree under `output_root`:
+
+```text
+output/
+  artifacts/
+    01_video_manifest.jsonl
+    02_audio_index.jsonl
+    03_pose_index.jsonl
+    03_pose_quality.jsonl
+    05_segment_index.jsonl
+    motion_features.jsonl
+    audio_segment_features.jsonl
+    09_cluster_report.json
+    10_qa_report.json
+    10_qa_samples.json
+    .checkpoints/
+  audio/
+  poses/raw/
+  poses/normalized/
+  features/audio/
+  features/motion/
+  features/segment_audio/
+  clusters/assignments.json
+  dataset/metadata.jsonl
+  segments/
+```
+
+## Dataset Record Format
+
+Each line in `dataset/metadata.jsonl` is a `DatasetRecord` with:
+
+- identity: `segment_id`, `video_id`
+- timing: `time_start`, `time_end`, `bpm`, `beat_timestamps`
+- array paths: `mel_path`, `pose_raw_path`, `pose_norm_path`
+- derived annotations: `motion_features`, `audio_features`, `cluster_id`, `split`
+- QA and labeling: `qa`, `segment_text_summary`, `cluster_text_summary`
+
+Tensor conventions:
+
+- mel: `[T_mel, 128]`
+- pose raw: `[T_pose, 33, 3]`
+- pose normalized: `[T_pose, 33, 3]`
+
+`T_mel` and `T_pose` are not resampled to match each other. Alignment is
+preserved through segment beat/timing metadata.
+
+## Development
+
+```bash
+pytest tests/
+pre-commit run --all-files
+```
+
+See `docs/developer.md` for module and schema details, and `docs/runbook.md`
+for operational guidance.

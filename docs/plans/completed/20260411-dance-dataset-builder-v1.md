@@ -531,10 +531,10 @@ Consistency check per video: pose duration vs audio duration within 100ms tolera
 - Create: `docs/developer.md`
 - Create: `docs/runbook.md`
 
-- [ ] write `README.md`: purpose, installation, pipeline stages, output format, example usage
-- [ ] write `docs/developer.md`: module contracts, schema definitions, coordinate system, tensor shape conventions, feature formulas
-- [ ] write `docs/runbook.md`: how to process new videos, how to rerun one stage, how to inspect failures, how to validate output quality
-- [ ] move this plan to `docs/plans/completed/`
+- [x] write `README.md`: purpose, installation, pipeline stages, output format, example usage
+- [x] write `docs/developer.md`: module contracts, schema definitions, coordinate system, tensor shape conventions, feature formulas
+- [x] write `docs/runbook.md`: how to process new videos, how to rerun one stage, how to inspect failures, how to validate output quality
+- [x] move this plan to `docs/plans/completed/`
 
 ---
 
