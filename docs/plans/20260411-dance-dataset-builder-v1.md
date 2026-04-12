@@ -480,16 +480,16 @@ Consistency check per video: pose duration vs audio duration within 100ms tolera
 - Create: `src/dance_dataset_builder/cli.py`
 - Create: `tests/test_cli.py`
 
-- [ ] implement individual stage CLI commands: `scan-videos`, `extract-audio`, `extract-pose`, `align`, `segment`, `compute-features`, `cluster`, `build-dataset`, `qa`
-- [ ] implement `run-all --config configs/v1.yaml` orchestrator that runs all stages in order with checkpoint checks
-- [ ] implement `--force` flag to rerun a stage even if checkpoint exists
-- [ ] implement `--stage NN` flag to run a specific stage
-- [ ] add structured logging per stage: video_id, stage, runtime, warnings, failures using loguru
-- [ ] wire all entrypoints in `pyproject.toml` under `[project.scripts]`
-- [ ] write unit tests for checkpoint skip logic
-- [ ] write unit tests for --force flag behavior
-- [ ] write integration test: `run-all` on fixture data produces all expected output files
-- [ ] run tests — must pass before task 17
+- [x] implement individual stage CLI commands: `scan-videos`, `extract-audio`, `extract-pose`, `align`, `segment`, `compute-features`, `cluster`, `build-dataset`, `qa`
+- [x] implement `run-all --config configs/v1.yaml` orchestrator that runs all stages in order with checkpoint checks
+- [x] implement `--force` flag to rerun a stage even if checkpoint exists
+- [x] implement `--stage NN` flag to run a specific stage
+- [x] add structured logging per stage: video_id, stage, runtime, warnings, failures using loguru
+- [x] wire all entrypoints in `pyproject.toml` under `[project.scripts]`
+- [x] write unit tests for checkpoint skip logic
+- [x] write unit tests for --force flag behavior
+- [x] write integration test: `run-all` on fixture data produces all expected output files
+- [x] run tests — must pass before task 17
 
 ---
 
