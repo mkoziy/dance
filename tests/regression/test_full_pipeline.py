@@ -1,0 +1,355 @@
+"""Regression coverage for the synthetic full-pipeline fixture."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import subprocess
+from pathlib import Path
+
+import numpy as np
+import orjson
+import pytest
+import yaml
+
+from dance_dataset_builder import cli
+from dance_dataset_builder.audio.features import compute_mel_spectrogram
+from dance_dataset_builder.config.schema import PipelineConfig
+from dance_dataset_builder.domain.models import DatasetRecord
+from dance_dataset_builder.pipelines.stage_01_ingest import run_stage_01
+from dance_dataset_builder.pipelines.stage_03_pose import run_stage_03
+from dance_dataset_builder.pipelines.stage_10_qa import run_stage_10
+
+EXPECTED_PATH = Path(__file__).with_name("expected.json")
+
+FIXTURE_DURATION_S = 10.0
+FIXTURE_FPS = 30.0
+FIXTURE_SR = 22_050
+FIXTURE_BPM = 120.0
+FIXTURE_BEAT_INTERVAL_S = 60.0 / FIXTURE_BPM
+
+
+def _write_config(tmp_path: Path) -> Path:
+    config_path = tmp_path / "config.yaml"
+    config_path.write_text(
+        yaml.safe_dump(
+            {
+                "output_root": str(tmp_path / "output"),
+                "ingestion": {
+                    "min_duration": 1.0,
+                    "max_duration": 30.0,
+                },
+                "segmentation": {
+                    "beats_per_segment": 4,
+                    "stride": 4,
+                    "min_visible_joint_ratio": 0.1,
+                    "min_duration": 1.0,
+                },
+                "clustering": {
+                    "n_clusters": 2,
+                    "n_init": 1,
+                    "random_seed": 7,
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    return config_path
+
+
+def _synth_audio_beats(duration_s: float) -> list[float]:
+    return [
+        round(index * FIXTURE_BEAT_INTERVAL_S, 6)
+        for index in range(int(duration_s / FIXTURE_BEAT_INTERVAL_S))
+    ]
+
+
+def _write_synthetic_video(video_path: Path, *, with_audio: bool = True) -> None:
+    video_path.parent.mkdir(parents=True, exist_ok=True)
+    cmd = [
+        "ffmpeg",
+        "-y",
+        "-f",
+        "lavfi",
+        "-i",
+        f"color=c=black:s=320x240:r={int(FIXTURE_FPS)}:d={FIXTURE_DURATION_S}",
+    ]
+    if with_audio:
+        cmd.extend(
+            [
+                "-f",
+                "lavfi",
+                "-i",
+                f"sine=frequency=440:sample_rate={FIXTURE_SR}:duration={FIXTURE_DURATION_S}",
+                "-c:a",
+                "aac",
+            ]
+        )
+    cmd.extend(
+        [
+            "-c:v",
+            "libx264",
+            "-pix_fmt",
+            "yuv420p",
+            "-shortest",
+            str(video_path),
+        ]
+    )
+    subprocess.run(cmd, check=True, capture_output=True)
+
+
+def _deterministic_beat_features(
+    waveform: np.ndarray,
+    sr: int = FIXTURE_SR,
+    hop_length: int = 512,
+    start_bpm: float = FIXTURE_BPM,
+) -> dict[str, object]:
+    del start_bpm
+    duration_s = len(waveform) / sr
+    beat_timestamps = _synth_audio_beats(duration_s)
+    beat_frames = np.asarray(
+        [int(round(timestamp * sr / hop_length)) for timestamp in beat_timestamps],
+        dtype=np.int64,
+    )
+    return {
+        "bpm": FIXTURE_BPM,
+        "beat_timestamps": beat_timestamps,
+        "beat_frames": beat_frames,
+    }
+
+
+def _deterministic_pose_sequence(
+    video_path: Path,
+    config: object,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    del video_path, config
+    n_frames = int(FIXTURE_DURATION_S * FIXTURE_FPS)
+    timestamps = np.arange(n_frames, dtype=np.float64) / FIXTURE_FPS
+    keypoints = np.zeros((n_frames, 33, 3), dtype=np.float32)
+    confidence = np.ones((n_frames, 33), dtype=np.float32)
+
+    for frame_index, timestamp in enumerate(timestamps):
+        phase = 2.0 * np.pi * timestamp / FIXTURE_BEAT_INTERVAL_S
+        torso_x = 0.15 * np.sin(phase)
+        wrist_y = 1.15 + 0.2 * np.sin(phase)
+        ankle_lift = 0.1 * np.sin(phase)
+        ankle_drop = 0.1 * np.sin(phase + np.pi)
+
+        keypoints[frame_index, 11] = [torso_x + 0.15, 1.0, 0.0]
+        keypoints[frame_index, 12] = [torso_x - 0.15, 1.0, 0.0]
+        keypoints[frame_index, 13] = [torso_x + 0.25, 0.8, 0.0]
+        keypoints[frame_index, 14] = [torso_x - 0.25, 0.8, 0.0]
+        keypoints[frame_index, 15] = [torso_x + 0.35, wrist_y, 0.05]
+        keypoints[frame_index, 16] = [torso_x - 0.35, wrist_y - 0.1, -0.05]
+        keypoints[frame_index, 23] = [torso_x + 0.1, 0.0, 0.0]
+        keypoints[frame_index, 24] = [torso_x - 0.1, 0.0, 0.0]
+        keypoints[frame_index, 25] = [torso_x + 0.08, -0.55 + 0.05 * np.sin(phase), 0.0]
+        keypoints[frame_index, 26] = [torso_x - 0.08, -0.55 + 0.05 * np.sin(phase + np.pi), 0.0]
+        keypoints[frame_index, 27] = [torso_x + 0.08, -1.0 + ankle_lift, 0.0]
+        keypoints[frame_index, 28] = [torso_x - 0.08, -1.0 + ankle_drop, 0.0]
+
+    return keypoints, confidence, timestamps
+
+
+def _load_records(path: Path) -> list[DatasetRecord]:
+    records: list[DatasetRecord] = []
+    with path.open("rb") as handle:
+        for raw_line in handle:
+            line = raw_line.strip()
+            if line:
+                records.append(DatasetRecord.model_validate(orjson.loads(line)))
+    return records
+
+
+def _sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _segment_snapshot(records: list[DatasetRecord]) -> dict[str, object]:
+    first = records[0]
+    mel = np.load(first.mel_path)
+    pose_raw = np.load(first.pose_raw_path)
+    pose_norm = np.load(first.pose_norm_path)
+    return {
+        "mel_shape": list(mel.shape),
+        "pose_raw_shape": list(pose_raw.shape),
+        "pose_norm_shape": list(pose_norm.shape),
+        "mel_sha256": _sha256(Path(first.mel_path)),
+        "pose_raw_sha256": _sha256(Path(first.pose_raw_path)),
+        "pose_norm_sha256": _sha256(Path(first.pose_norm_path)),
+    }
+
+
+@pytest.fixture
+def synthetic_video_root(tmp_path: Path) -> Path:
+    video_root = tmp_path / "videos"
+    _write_synthetic_video(video_root / "synthetic_10s.mp4")
+    return video_root
+
+
+class TestFullPipelineRegression:
+    def test_run_all_matches_expected_snapshot(
+        self,
+        tmp_path: Path,
+        synthetic_video_root: Path,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        config_path = _write_config(tmp_path)
+        output_root = tmp_path / "output"
+        expected = json.loads(EXPECTED_PATH.read_text(encoding="utf-8"))
+
+        monkeypatch.setattr(
+            "dance_dataset_builder.pipelines.stage_02_audio.compute_beat_features",
+            _deterministic_beat_features,
+        )
+        monkeypatch.setattr(
+            "dance_dataset_builder.pipelines.stage_03_pose.extract_pose_sequence",
+            _deterministic_pose_sequence,
+        )
+
+        exit_code = cli.main(
+            [
+                "run-all",
+                "--config",
+                str(config_path),
+                "--video-root",
+                str(synthetic_video_root),
+            ]
+        )
+
+        assert exit_code == 0
+
+        metadata_path = output_root / "dataset" / "metadata.jsonl"
+        assert metadata_path.exists()
+        records = _load_records(metadata_path)
+        assert len(records) == expected["record_count"]
+        assert records[0].bpm == pytest.approx(expected["bpm"], abs=0.01)
+
+        snapshot = _segment_snapshot(records)
+        assert snapshot == expected["first_segment"]
+
+        qa_report = json.loads((output_root / "artifacts" / "10_qa_report.json").read_text())
+        assert qa_report["statistics"]["segment_count"] == expected["record_count"]
+
+    def test_pipeline_writes_expected_feature_shapes(
+        self,
+        tmp_path: Path,
+        synthetic_video_root: Path,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        config_path = _write_config(tmp_path)
+        output_root = tmp_path / "output"
+
+        monkeypatch.setattr(
+            "dance_dataset_builder.pipelines.stage_02_audio.compute_beat_features",
+            _deterministic_beat_features,
+        )
+        monkeypatch.setattr(
+            "dance_dataset_builder.pipelines.stage_03_pose.extract_pose_sequence",
+            _deterministic_pose_sequence,
+        )
+
+        exit_code = cli.main(
+            [
+                "run-all",
+                "--config",
+                str(config_path),
+                "--video-root",
+                str(synthetic_video_root),
+            ]
+        )
+
+        assert exit_code == 0
+        records = _load_records(output_root / "dataset" / "metadata.jsonl")
+        assert len(records) > 0
+
+        for record in records:
+            mel = np.load(record.mel_path)
+            pose_raw = np.load(record.pose_raw_path)
+            pose_norm = np.load(record.pose_norm_path)
+            assert mel.ndim == 2
+            assert mel.shape[1] == 128
+            assert pose_raw.shape[1:] == (33, 3)
+            assert pose_norm.shape[1:] == (33, 3)
+
+
+class TestFailurePaths:
+    def test_corrupt_video_is_rejected(self, tmp_path: Path) -> None:
+        video_root = tmp_path / "videos"
+        video_root.mkdir(parents=True, exist_ok=True)
+        (video_root / "broken.mp4").write_bytes(b"not-a-real-video")
+
+        output_root = tmp_path / "output"
+        manifest = run_stage_01(PipelineConfig(), video_root, output_root)
+
+        assert manifest == []
+
+    def test_video_without_audio_is_rejected(self, tmp_path: Path) -> None:
+        video_root = tmp_path / "videos"
+        _write_synthetic_video(video_root / "silent.mp4", with_audio=False)
+
+        output_root = tmp_path / "output"
+        manifest = run_stage_01(PipelineConfig(), video_root, output_root)
+
+        assert manifest == []
+
+    def test_empty_pose_sequence_skips_video(
+        self,
+        tmp_path: Path,
+        synthetic_video_root: Path,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        output_root = tmp_path / "output"
+        manifest = run_stage_01(PipelineConfig(), synthetic_video_root, output_root)
+        assert len(manifest) == 1
+
+        def _empty_pose(
+            video_path: Path,
+            config: object,
+        ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+            del video_path, config
+            return (
+                np.zeros((0, 33, 3), dtype=np.float32),
+                np.zeros((0, 33), dtype=np.float32),
+                np.zeros((0,), dtype=np.float64),
+            )
+
+        monkeypatch.setattr(
+            "dance_dataset_builder.pipelines.stage_03_pose.extract_pose_sequence",
+            _empty_pose,
+        )
+
+        pose_index = run_stage_03(PipelineConfig(), manifest, output_root)
+        assert pose_index == []
+
+    def test_nan_feature_segment_is_flagged_in_qa(self, tmp_path: Path) -> None:
+        output_root = tmp_path / "output"
+
+        mel_path = output_root / "features" / "audio" / "seg.npy"
+        pose_raw_path = output_root / "poses" / "raw" / "seg.npy"
+        pose_norm_path = output_root / "poses" / "normalized" / "seg.npy"
+        mel_path.parent.mkdir(parents=True, exist_ok=True)
+        pose_raw_path.parent.mkdir(parents=True, exist_ok=True)
+        pose_norm_path.parent.mkdir(parents=True, exist_ok=True)
+
+        np.save(mel_path, compute_mel_spectrogram(np.zeros(FIXTURE_SR, dtype=np.float32)))
+        np.save(pose_raw_path, np.zeros((30, 33, 3), dtype=np.float32))
+        np.save(pose_norm_path, np.zeros((30, 33, 3), dtype=np.float32))
+
+        record = DatasetRecord(
+            segment_id="synthetic_10s_seg0000",
+            video_id="synthetic_10s",
+            time_start=0.0,
+            time_end=2.0,
+            bpm=120.0,
+            beat_timestamps=[0.0, 0.5, 1.0, 1.5],
+            mel_path=str(mel_path),
+            pose_raw_path=str(pose_raw_path),
+            pose_norm_path=str(pose_norm_path),
+            motion_features={"mean_speed": float("nan")},
+        )
+
+        report = run_stage_10(PipelineConfig(), [record], output_root, force=True)
+        assert report["n_invalid"] >= 1
+        assert report["n_nan_features"] == 1
+        assert any("NaN" in error for item in report["invalid_records"] for error in item["errors"])

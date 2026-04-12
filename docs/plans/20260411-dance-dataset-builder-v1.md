@@ -501,11 +501,11 @@ Consistency check per video: pose duration vs audio duration within 100ms tolera
 - Create: `tests/integration/test_failure_paths.py`
 - Create: `tests/fixtures/README.md`
 
-- [ ] create a tiny synthetic fixture: 10-second video with audio, known BPM, known pose sequence
-- [ ] write regression test: run full pipeline on fixture, assert record count, array shapes, BPM value within tolerance
-- [ ] write failure-path tests: corrupt video file, video with no audio track, video producing empty pose sequence, segment with NaN features
-- [ ] freeze expected output checksums / shapes for regression fixture in `tests/regression/expected.json`
-- [ ] run full test suite — all tests must pass
+- [x] create a tiny synthetic fixture: 10-second video with audio, known BPM, known pose sequence
+- [x] write regression test: run full pipeline on fixture, assert record count, array shapes, BPM value within tolerance
+- [x] write failure-path tests: corrupt video file, video with no audio track, video producing empty pose sequence, segment with NaN features
+- [x] freeze expected output checksums / shapes for regression fixture in `tests/regression/expected.json`
+- [x] run full test suite — all tests must pass
 
 ---
 

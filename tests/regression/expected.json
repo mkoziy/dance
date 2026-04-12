@@ -1,0 +1,12 @@
+{
+  "record_count": 5,
+  "bpm": 120.0,
+  "first_segment": {
+    "mel_shape": [86, 128],
+    "pose_raw_shape": [60, 33, 3],
+    "pose_norm_shape": [60, 33, 3],
+    "mel_sha256": "d4756f9fd89d75210fe67299970404e9c83cd73d4562e5b4057d97ce08d53c78",
+    "pose_raw_sha256": "bd14bf9549033e335aafbbc80b6facb0f0ddd47b80452164579ec86ceeed63f4",
+    "pose_norm_sha256": "58acfc6a5aa22050225c2fc456fd089d484912b7622f3436098193b061d3495d"
+  }
+}
