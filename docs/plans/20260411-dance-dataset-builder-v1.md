@@ -374,16 +374,16 @@ Consistency check per video: pose duration vs audio duration within 100ms tolera
 - Create: `src/dance_dataset_builder/pipelines/stage_06_motion_features.py`
 - Create: `tests/features/test_motion.py`
 
-- [ ] implement kinematic primitives: per-joint velocity, acceleration, CoM proxy, displacement magnitude
-- [ ] implement aggregate motion features: lateral motion, vertical motion, total motion energy, mean speed, speed variance, movement density
-- [ ] implement body-part features: arm activity, arm height, leg activity, step frequency proxy, torso sway, hip motion amplitude
-- [ ] implement structure features: repetition score (autocorrelation), left/right alternation, symmetry score, stationarity vs travel
-- [ ] implement feature normalization: z-score + robust scaler, save scaler artifacts to `artifacts/`
-- [ ] implement `run_stage_06(config, segments, output_root)` writing `features/motion/`, `artifacts/motion_features.jsonl`, checkpoint
-- [ ] write unit tests for kinematic computations (known pose → expected velocity/acceleration)
-- [ ] write unit tests for aggregate features (boundary values, all-zero pose)
-- [ ] write unit tests for normalization (output range, scaler save/load)
-- [ ] run tests — must pass before task 11
+- [x] implement kinematic primitives: per-joint velocity, acceleration, CoM proxy, displacement magnitude
+- [x] implement aggregate motion features: lateral motion, vertical motion, total motion energy, mean speed, speed variance, movement density
+- [x] implement body-part features: arm activity, arm height, leg activity, step frequency proxy, torso sway, hip motion amplitude
+- [x] implement structure features: repetition score (autocorrelation), left/right alternation, symmetry score, stationarity vs travel
+- [x] implement feature normalization: z-score + robust scaler, save scaler artifacts to `artifacts/`
+- [x] implement `run_stage_06(config, segments, output_root)` writing `features/motion/`, `artifacts/motion_features.jsonl`, checkpoint
+- [x] write unit tests for kinematic computations (known pose → expected velocity/acceleration)
+- [x] write unit tests for aggregate features (boundary values, all-zero pose)
+- [x] write unit tests for normalization (output range, scaler save/load)
+- [x] run tests — must pass before task 11
 
 ---
 
