@@ -68,7 +68,10 @@ def process_video_segments(
     # Alignment check (incorporates stage 04 logic)
     pose_duration = float(ps.frame_timestamps[-1]) if ps.frame_timestamps else 0.0
     errors = check_alignment(
-        grid, audio_duration=af.duration, pose_duration=pose_duration
+        grid,
+        audio_duration=af.duration,
+        pose_duration=pose_duration,
+        tolerance=config.segmentation.alignment_tolerance,
     )
     if errors:
         for err in errors:

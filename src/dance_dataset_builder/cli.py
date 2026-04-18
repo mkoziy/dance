@@ -34,6 +34,7 @@ from dance_dataset_builder.pipelines.stage_07_audio_features import run_stage_07
 from dance_dataset_builder.pipelines.stage_08_assemble import run_stage_08
 from dance_dataset_builder.pipelines.stage_09_cluster import run_stage_09
 from dance_dataset_builder.pipelines.stage_10_qa import run_stage_10
+from dance_dataset_builder.review.server import serve_review_app
 from dance_dataset_builder.segmentation.segmenter import build_alignment_grid_for_video
 from dance_dataset_builder.utils.alignment import check_alignment
 
@@ -282,6 +283,10 @@ def _build_parser() -> argparse.ArgumentParser:
     add_common(subparsers.add_parser("cluster"))
     add_common(subparsers.add_parser("build-dataset"))
     add_common(subparsers.add_parser("qa"))
+    review = subparsers.add_parser("review")
+    add_common(review)
+    review.add_argument("--host", default="127.0.0.1")
+    review.add_argument("--port", type=int, default=8000)
 
     run_all = subparsers.add_parser("run-all")
     add_common(run_all, include_video_root=True)
@@ -357,6 +362,9 @@ def main(argv: Sequence[str] | None = None) -> int:
                 force=force,
             )
             return 0
+        if args.command == "review":
+            serve_review_app(output_root, host=args.host, port=args.port)
+            return 0
         if args.command == "run-all":
             if args.stage:
                 _run_requested_stage(args.stage, config, video_root, output_root, force)
@@ -410,3 +418,7 @@ def build_dataset_cmd() -> int:
 
 def qa_cmd() -> int:
     return _script_main("qa")
+
+
+def review_cmd() -> int:
+    return _script_main("review")

@@ -85,6 +85,7 @@ class TestDefaults:
         assert cfg.beats_per_segment == 8
         assert cfg.stride == 8
         assert cfg.min_visible_joint_ratio == 0.7
+        assert cfg.alignment_tolerance == 0.1
 
     def test_clustering_defaults(self) -> None:
         cfg = ClusteringConfig()
@@ -120,6 +121,7 @@ class TestLoadConfig:
         assert cfg.audio.sample_rate == 22050
         assert cfg.beat_tracking.hop_length == 512
         assert cfg.beat_tracking.n_mel_bins == 128
+        assert cfg.segmentation.alignment_tolerance == 0.2
         assert cfg.clustering.n_clusters == 16
         assert cfg.reproducibility.random_seed == 42
         assert cfg.downstream.model_target == "conditional_transformer"
@@ -210,6 +212,12 @@ class TestValidation:
 
         with pytest.raises(ValidationError):
             SegmentationConfig(min_visible_joint_ratio=1.5)
+
+    def test_segmentation_non_positive_alignment_tolerance(self) -> None:
+        from pydantic import ValidationError
+
+        with pytest.raises(ValidationError):
+            SegmentationConfig(alignment_tolerance=0.0)
 
     def test_clustering_bad_feature_source(self) -> None:
         from pydantic import ValidationError

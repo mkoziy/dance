@@ -5,7 +5,7 @@ output_root: "./output"
 ingestion:
   extensions: [".mp4", ".mov", ".avi", ".mkv"]
   min_duration: 5.0       # seconds
-  max_duration: 600.0     # seconds
+  max_duration: 1200.0     # seconds
   min_fps: 24.0
   max_fps: 120.0
   require_audio: true
@@ -24,6 +24,7 @@ beat_tracking:
 
 pose:
   model_complexity: 1     # MediaPipe complexity: 0, 1, or 2
+  model_path: "./models/pose_landmarker_lite.task"
   min_detection_confidence: 0.5
   min_tracking_confidence: 0.5
   interpolation_max_gap: 5  # frames; gaps larger than this are masked, not interpolated
@@ -34,6 +35,7 @@ segmentation:
   min_visible_joint_ratio: 0.7
   min_duration: 1.0       # seconds
   min_beat_confidence: 0.5
+  alignment_tolerance: 0.2
 
 features:
   motion:

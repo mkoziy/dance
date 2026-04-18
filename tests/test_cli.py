@@ -352,6 +352,31 @@ class TestIndividualCommands:
         assert exit_code == 0
         assert seen == {"audio": 1, "pose": 1}
 
+    def test_review_command_starts_local_review_server(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from dance_dataset_builder import cli
+
+        config_path = write_config(tmp_path)
+        output_root = tmp_path / "output"
+        seen: dict[str, object] = {}
+
+        monkeypatch.setattr(cli, "load_config", lambda path: make_config(output_root))
+
+        def fake_serve_review_app(root: Path, *, host: str = "127.0.0.1", port: int = 8000) -> None:
+            seen["root"] = root
+            seen["host"] = host
+            seen["port"] = port
+
+        monkeypatch.setattr(cli, "serve_review_app", fake_serve_review_app)
+
+        exit_code = cli.main(
+            ["review", "--config", str(config_path), "--host", "0.0.0.0", "--port", "8123"]
+        )
+
+        assert exit_code == 0
+        assert seen == {"root": output_root, "host": "0.0.0.0", "port": 8123}
+
 
 class TestIntegrationStyleRunAll:
     def test_run_all_creates_expected_output_files(

@@ -150,6 +150,19 @@ class TestRunStage05Basic:
         result = run_stage_05(config, [af], [ps], tmp_path)
         assert len(result) > 0
 
+    def test_uses_configured_alignment_tolerance(self, tmp_path: Path):
+        af = make_audio_features(bpm=120.0, n_beats=16, duration=8.132)
+        pose_path = tmp_path / "poses" / "raw" / "vid0001.npy"
+        write_pose_array(pose_path, n_frames=240)
+        ps = make_pose_sequence(raw_path=str(pose_path), duration=8.0)
+        config = make_pipeline_config(
+            tmp_path,
+            min_visible_joint_ratio=0.0,
+            alignment_tolerance=0.2,
+        )
+        result = run_stage_05(config, [af], [ps], tmp_path)
+        assert len(result) > 0
+
     def test_segment_ids_unique(self, tmp_path: Path):
         af = make_audio_features(bpm=120.0, n_beats=16, duration=8.0)
         pose_path = tmp_path / "poses" / "raw" / "vid0001.npy"

@@ -107,6 +107,7 @@ class SegmentationConfig(_Base):
     min_visible_joint_ratio: float = 0.7
     min_duration: float = 1.0
     min_beat_confidence: float = 0.5
+    alignment_tolerance: float = 0.1
 
     @field_validator("beats_per_segment", "stride")
     @classmethod
@@ -120,6 +121,13 @@ class SegmentationConfig(_Base):
     def _ratio_range(cls, v: float) -> float:
         if not (0.0 <= v <= 1.0):
             raise ValueError(f"Ratio must be in [0, 1], got {v}")
+        return v
+
+    @field_validator("min_duration", "alignment_tolerance")
+    @classmethod
+    def _positive_float(cls, v: float) -> float:
+        if v <= 0:
+            raise ValueError(f"Must be positive, got {v}")
         return v
 
 
