@@ -67,8 +67,7 @@ class ReviewApp:
                 segment_id = path.rsplit("/", 1)[-1]
                 return self._json_response(self._segment_detail(segment_id))
             if method == "GET" and path.startswith("/api/audio/"):
-                segment_id = path.rsplit("/", 1)[-1]
-                return self._audio_response(segment_id)
+                return self._audio_response(path)
         except KeyError:
             return self._json_response({"error": "segment not found"}, status=HTTPStatus.NOT_FOUND)
         except FileNotFoundError as exc:
@@ -108,17 +107,28 @@ class ReviewApp:
             "assets": assets.model_dump(mode="json"),
             "audio": {
                 "url": f"/api/audio/{segment_id}",
+                "clip_url": f"/api/audio/{segment_id}/clip",
+                "context_url": f"/api/audio/{segment_id}/context",
+                "duration": clip.duration,
                 "time_start": clip.time_start,
                 "time_end": clip.time_end,
             },
         }
 
-    def _audio_response(self, segment_id: str) -> Response:
+    def _audio_response(self, path: str) -> Response:
+        audio_kind = "clip"
+        segment_id = path.removeprefix("/api/audio/")
+        if segment_id.endswith("/clip"):
+            segment_id = segment_id[: -len("/clip")]
+        elif segment_id.endswith("/context"):
+            segment_id = segment_id[: -len("/context")]
+            audio_kind = "context"
         records_by_id = {record.segment_id: record for record in self._records()}
         clip = build_audio_clip(records_by_id[segment_id], output_root=self.output_root)
+        audio_path = clip.context_path if audio_kind == "context" else clip.path
         return Response(
             status_code=HTTPStatus.OK,
-            body=clip.path.read_bytes(),
+            body=audio_path.read_bytes(),
             headers={"Content-Type": "audio/wav"},
         )
 
@@ -191,5 +201,4 @@ def _parse_optional_float(value: str | None) -> float | None:
     if value is None or value == "":
         return None
     return float(value)
-
 

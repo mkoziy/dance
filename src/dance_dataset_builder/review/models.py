@@ -31,6 +31,7 @@ class MelAsset(_Base):
     path: str | None = None
     shape: list[int] | None = None
     values: list[list[float]] | None = None
+    seconds_per_column: float | None = None
     error: str | None = None
 
 
@@ -38,6 +39,8 @@ class PoseAsset(_Base):
     path: str | None = None
     shape: list[int] | None = None
     frames: list[list[list[float]]] | None = None
+    fps: float | None = None
+    duration: float | None = None
     error: str | None = None
 
 
@@ -50,5 +53,7 @@ class AudioClip(_Base):
     segment_id: str
     video_id: str
     path: Path
+    context_path: Path
     time_start: float
     time_end: float
+    duration: float

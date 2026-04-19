@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import wave
 from pathlib import Path
 
 import numpy as np
@@ -19,16 +20,26 @@ def _write_manifest(output_root: Path) -> None:
     )
 
 
-def _write_assets(output_root: Path) -> None:
+def _write_wav(path: Path, *, sample_rate: int = 8000, duration_seconds: float = 3.0) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    frame_count = int(sample_rate * duration_seconds)
+    with wave.open(str(path), "wb") as wav_file:
+        wav_file.setnchannels(1)
+        wav_file.setsampwidth(2)
+        wav_file.setframerate(sample_rate)
+        wav_file.writeframes(b"\x00\x00" * frame_count)
+
+
+def _write_assets(output_root: Path, *, include_pose: bool = True) -> None:
     mel_path = output_root / "features" / "audio" / "seg1.npy"
     pose_path = output_root / "poses" / "normalized" / "seg1.npy"
     audio_path = output_root / "audio" / "vid1.wav"
     mel_path.parent.mkdir(parents=True, exist_ok=True)
-    pose_path.parent.mkdir(parents=True, exist_ok=True)
-    audio_path.parent.mkdir(parents=True, exist_ok=True)
-    np.save(mel_path, np.zeros((2, 3), dtype=np.float32))
-    np.save(pose_path, np.zeros((2, 3, 3), dtype=np.float32))
-    audio_path.write_bytes(b"RIFFdemo")
+    np.save(mel_path, np.zeros((4, 3), dtype=np.float32))
+    if include_pose:
+        pose_path.parent.mkdir(parents=True, exist_ok=True)
+        np.save(pose_path, np.zeros((4, 3, 3), dtype=np.float32))
+    _write_wav(audio_path)
 
 
 def test_segment_detail_endpoint_returns_record_and_asset_panel_states(tmp_path: Path) -> None:
@@ -42,8 +53,16 @@ def test_segment_detail_endpoint_returns_record_and_asset_panel_states(tmp_path:
     assert response.status_code == 200
     payload = response.json()
     assert payload["record"]["segment_id"] == "seg1"
+    assert payload["audio"]["clip_url"] == "/api/audio/seg1/clip"
+    assert payload["audio"]["context_url"] == "/api/audio/seg1/context"
+    assert payload["audio"]["duration"] == 1.0
+    assert payload["audio"]["time_start"] == 0.0
+    assert payload["audio"]["time_end"] == 1.0
     assert payload["assets"]["mel"]["error"] is None
+    assert payload["assets"]["mel"]["seconds_per_column"] == 0.25
     assert payload["assets"]["pose"]["error"] is None
+    assert payload["assets"]["pose"]["fps"] == 4.0
+    assert payload["assets"]["pose"]["duration"] == 1.0
 
 
 
@@ -57,7 +76,34 @@ def test_audio_endpoint_serves_wav_payload_for_segment(tmp_path: Path) -> None:
 
     assert response.status_code == 200
     assert response.headers["Content-Type"] == "audio/wav"
-    assert response.body == b"RIFFdemo"
+    assert response.body.startswith(b"RIFF")
+
+
+def test_segment_detail_endpoint_keeps_panel_local_errors(tmp_path: Path) -> None:
+    output_root = tmp_path / "output"
+    _write_manifest(output_root)
+    _write_assets(output_root, include_pose=False)
+    client = create_review_app(output_root).test_client()
+
+    response = client.get("/api/segments/seg1")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["audio"]["clip_url"] == "/api/audio/seg1/clip"
+    assert payload["assets"]["mel"]["error"] is None
+    assert "Missing pose array" in payload["assets"]["pose"]["error"]
+
+
+def test_segment_detail_endpoint_returns_not_found_for_missing_segment(tmp_path: Path) -> None:
+    output_root = tmp_path / "output"
+    _write_manifest(output_root)
+    _write_assets(output_root)
+    client = create_review_app(output_root).test_client()
+
+    response = client.get("/api/segments/missing")
+
+    assert response.status_code == 404
+    assert response.json() == {"error": "segment not found"}
 
 
 def test_root_serves_review_app_shell(tmp_path: Path) -> None:

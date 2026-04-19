@@ -23,16 +23,17 @@ def resolve_output_path(raw_path: str, output_root: Path) -> Path:
 
 
 def load_segment_assets(record: DatasetRecord, *, output_root: Path) -> SegmentAssets:
-    mel = _load_mel_asset(record.mel_path, output_root)
-    pose = _load_pose_asset(record.pose_norm_path, output_root)
+    segment_duration = max(record.time_end - record.time_start, 0.0)
+    mel = _load_mel_asset(record.mel_path, output_root, segment_duration=segment_duration)
+    pose = _load_pose_asset(record.pose_norm_path, output_root, segment_duration=segment_duration)
     if pose.error is not None and record.pose_raw_path and record.pose_raw_path != record.pose_norm_path:
-        raw_pose = _load_pose_asset(record.pose_raw_path, output_root)
+        raw_pose = _load_pose_asset(record.pose_raw_path, output_root, segment_duration=segment_duration)
         if raw_pose.error is None:
             pose = raw_pose
     return SegmentAssets(mel=mel, pose=pose)
 
 
-def _load_mel_asset(raw_path: str, output_root: Path) -> MelAsset:
+def _load_mel_asset(raw_path: str, output_root: Path, *, segment_duration: float) -> MelAsset:
     path = resolve_output_path(raw_path, output_root)
     try:
         array = np.load(path)
@@ -49,10 +50,18 @@ def _load_mel_asset(raw_path: str, output_root: Path) -> MelAsset:
         )
 
     values = array.astype(np.float32, copy=False).tolist()
-    return MelAsset(path=str(path), shape=list(array.shape), values=_coerce_matrix(values))
+    seconds_per_column = None
+    if array.shape[0] > 0 and segment_duration > 0:
+        seconds_per_column = segment_duration / float(array.shape[0])
+    return MelAsset(
+        path=str(path),
+        shape=list(array.shape),
+        values=_coerce_matrix(values),
+        seconds_per_column=seconds_per_column,
+    )
 
 
-def _load_pose_asset(raw_path: str, output_root: Path) -> PoseAsset:
+def _load_pose_asset(raw_path: str, output_root: Path, *, segment_duration: float) -> PoseAsset:
     path = resolve_output_path(raw_path, output_root)
     try:
         array = np.load(path)
@@ -69,7 +78,18 @@ def _load_pose_asset(raw_path: str, output_root: Path) -> PoseAsset:
         )
 
     frames = array.astype(np.float32, copy=False).tolist()
-    return PoseAsset(path=str(path), shape=list(array.shape), frames=_coerce_frames(frames))
+    fps = None
+    duration = None
+    if segment_duration > 0:
+        duration = segment_duration
+        fps = float(array.shape[0]) / segment_duration
+    return PoseAsset(
+        path=str(path),
+        shape=list(array.shape),
+        frames=_coerce_frames(frames),
+        fps=fps,
+        duration=duration,
+    )
 
 
 def _coerce_matrix(values: list[list[Any]]) -> list[list[float]]:

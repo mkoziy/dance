@@ -1,280 +1,211 @@
-# Review Playback Fidelity Implementation Plan
+# Review Playback Fidelity
 
-> **For Claude:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task.
+## Overview
+- Make the review page represent real segment timing instead of browser-refresh timing.
+- Synchronize pose playback, audio playback, and mel playback around one segment clock.
+- Preserve the current small review-app architecture: narrow backend changes, thin static frontend, targeted pytest coverage.
 
-**Goal:** Make the review page faithfully represent real segment timing by default, with synchronized pose, audio, and mel playback plus lightweight inspection controls.
+## Context (from discovery)
+- files/components involved:
+  - `src/dance_dataset_builder/review/server.py`
+  - `src/dance_dataset_builder/review/audio_clip.py`
+  - `src/dance_dataset_builder/review/assets.py`
+  - `src/dance_dataset_builder/review/models.py`
+  - `src/dance_dataset_builder/review/static/index.html`
+  - `src/dance_dataset_builder/review/static/app.css`
+  - `src/dance_dataset_builder/review/static/app.js`
+  - `tests/review/test_server.py`
+  - `tests/review/test_audio_clip.py`
+  - `tests/review/test_assets.py`
+- related patterns found:
+  - the review app is a minimal local HTTP app with JSON endpoints and no frontend framework
+  - backend tests use filesystem-backed fixtures under `tmp_path`
+  - the current frontend increments pose frames via `requestAnimationFrame`, which is the root fidelity bug
+  - the current audio endpoint serves the parent WAV directly and relies on offset seeking in the browser
+- dependencies identified:
+  - Python stdlib `wave` and filesystem APIs
+  - NumPy for mel/pose array loading
+  - pytest for all current review coverage
 
-**Architecture:** Extend the review backend to expose timing-aware segment detail payloads and a true clipped-audio default asset. Refactor the frontend so one shared segment clock drives pose frame selection, mel playhead position, and audio synchronization, while optional inspection toggles add slow playback, frame stepping, and parent-track context without replacing the default path.
+## Development Approach
+- **testing approach**: Regular
+- complete each task fully before moving to the next
+- make small, focused changes
+- **CRITICAL: every task MUST include new/updated tests** for code changes in that task
+  - tests are not optional
+  - write tests for new code paths and changed behavior
+  - include success and error scenarios where relevant
+- **CRITICAL: all tests must pass before starting next task**
+- **CRITICAL: update this plan file when scope changes during implementation**
+- run tests after each change
+- maintain backward compatibility for the review CLI entrypoint and basic review shell
 
-**Tech Stack:** Python 3.10+, NumPy, stdlib wave/io helpers or equivalent Python audio clipping utilities already available in-project, existing review HTTP server, plain HTML/CSS/JavaScript, pytest.
+## Testing Strategy
+- **unit tests**:
+  - `tests/review/test_audio_clip.py` for clipped-audio generation and path behavior
+  - `tests/review/test_assets.py` for timing metadata attached to mel and pose assets
+  - `tests/review/test_server.py` for JSON contract and static shell checks
+- **integration/manual checks**:
+  - launch `uv run dance-pipeline review --config configs/v1.yaml`
+  - verify that pose speed, audio playback, and mel playhead stay aligned on the same segment timeline
+- **e2e tests**:
+  - none currently in repo for this app
+  - do not invent a JS test harness just for this change
 
----
+## Progress Tracking
+- mark completed items with `[x]` immediately when done
+- add newly discovered tasks with `➕` prefix
+- document issues/blockers with `⚠️` prefix
+- update plan if implementation deviates from original scope
+- keep plan in sync with actual work done
 
-### Task 1: Add failing backend tests for timing-aware review payloads
+## Solution Overview
+- Add explicit timing metadata to the backend segment-detail payload so the frontend does not infer timing from repaint cadence.
+- Change audio playback to default to a real segment-scoped WAV clip, while keeping optional access to the parent WAV for context inspection.
+- Refactor the static frontend so one playback state object owns `currentTime`, `duration`, `playbackRate`, and play/pause behavior, and all panels render from that state.
+
+## Technical Details
+- Data contract changes:
+  - `audio.clip_url`
+  - `audio.context_url`
+  - `audio.duration`
+  - `audio.time_start`
+  - `audio.time_end`
+  - `assets.pose.fps`
+  - `assets.pose.duration`
+  - `assets.mel.seconds_per_column`
+- Audio processing:
+  - write segment clips under `output/artifacts/review_audio/`
+  - read the parent WAV from `output/audio/<video_id>.wav`
+  - slice WAV frames according to `DatasetRecord.time_start` and `DatasetRecord.time_end`
+- Frontend processing flow:
+  - fetch queue
+  - fetch selected segment detail
+  - initialize playback state from `audio.duration`
+  - render pose frame from `currentTime`
+  - render mel playhead from `currentTime`
+  - keep the `<audio>` element aligned to the same segment time
+
+## What Goes Where
+- **Implementation Steps**: code, tests, and documentation inside this repo
+- **Post-Completion**: manual review-session checks only
+
+## Implementation Steps
+
+### Task 1: Define the timing-aware backend contract in tests
 
 **Files:**
-- Modify: `tests/review/test_server.py`
 - Modify: `tests/review/test_audio_clip.py`
 - Modify: `tests/review/test_assets.py`
+- Modify: `tests/review/test_server.py`
 
-**Step 1: Write the failing tests**
+- [x] add a clipped-audio test in `tests/review/test_audio_clip.py` that expects `build_audio_clip()` to return a segment-specific WAV path plus a `duration`
+- [x] add a timing-metadata test in `tests/review/test_assets.py` that expects mel `seconds_per_column` and pose `fps`/`duration`
+- [x] add a segment-detail API test in `tests/review/test_server.py` that expects `clip_url`, `context_url`, and timing metadata in the response payload
+- [x] write tests for error/edge cases by keeping missing-asset behavior covered in the updated backend-contract tests
+- [x] run tests - must pass before next task: `uv run pytest tests/review/test_audio_clip.py tests/review/test_assets.py tests/review/test_server.py -v`
 
-```python
-def test_segment_detail_endpoint_includes_timing_metadata(tmp_path: Path) -> None:
-    response = client.get("/api/segments/seg1")
-    payload = response.json()
-    assert payload["audio"]["duration"] == 1.0
-    assert payload["audio"]["clip_url"] == "/api/audio/seg1"
-    assert payload["audio"]["context_url"] == "/api/audio/vid1/context"
-    assert payload["assets"]["pose"]["fps"] == 2.0
-    assert payload["assets"]["mel"]["seconds_per_column"] > 0
-```
+### Task 2: Implement clipped segment audio generation
 
-```python
-def test_build_audio_clip_creates_segment_scoped_clip(tmp_path: Path) -> None:
-    clip = build_audio_clip(record, output_root=tmp_path)
-    assert clip.duration == 1.25
-    assert clip.path.name == "seg1.wav"
-```
+**Files:**
+- Modify: `src/dance_dataset_builder/review/models.py`
+- Modify: `src/dance_dataset_builder/review/audio_clip.py`
+- Modify: `tests/review/test_audio_clip.py`
 
-```python
-def test_load_segment_assets_includes_pose_and_mel_timing_metadata(tmp_path: Path) -> None:
-    result = load_segment_assets(record, output_root=tmp_path)
-    assert result.pose.fps == 2.0
-    assert result.mel.seconds_per_column > 0
-```
+- [ ] extend `AudioClip` in `src/dance_dataset_builder/review/models.py` with `context_path` and `duration`
+- [ ] implement segment WAV materialization in `src/dance_dataset_builder/review/audio_clip.py` using stdlib `wave` and write clips to `output/artifacts/review_audio/<segment_id>.wav`
+- [ ] preserve existing missing-parent-WAV failure behavior in `src/dance_dataset_builder/review/audio_clip.py`
+- [ ] write tests for new/changed functionality in `tests/review/test_audio_clip.py` covering successful clip generation and returned metadata
+- [ ] write tests for error/edge cases in `tests/review/test_audio_clip.py` covering missing parent audio or zero/invalid segment duration behavior
+- [ ] run tests - must pass before next task: `uv run pytest tests/review/test_audio_clip.py -v`
 
-**Step 2: Run tests to verify they fail**
-
-Run: `uv run pytest tests/review/test_server.py tests/review/test_audio_clip.py tests/review/test_assets.py -v`
-Expected: FAIL because timing metadata and clipped audio behavior are not implemented.
-
-**Step 3: Write minimal implementation**
-
-Add test cases that prove the backend contract needed by the shared frontend clock:
-- clipped segment audio is distinct from the parent WAV
-- pose payload includes explicit timing metadata
-- mel payload includes explicit time resolution
-
-**Step 4: Run tests to verify the new failures are the expected ones**
-
-Run: `uv run pytest tests/review/test_server.py tests/review/test_audio_clip.py tests/review/test_assets.py -v`
-Expected: FAIL only on the newly added expectations.
-
-**Step 5: Commit**
-
-```bash
-git add tests/review/test_server.py tests/review/test_audio_clip.py tests/review/test_assets.py
-git commit -m "test: add review playback fidelity coverage"
-```
-
-### Task 2: Implement timing metadata and clipped segment audio in the backend
+### Task 3: Attach explicit timing metadata to review assets and API payloads
 
 **Files:**
 - Modify: `src/dance_dataset_builder/review/models.py`
 - Modify: `src/dance_dataset_builder/review/assets.py`
-- Modify: `src/dance_dataset_builder/review/audio_clip.py`
 - Modify: `src/dance_dataset_builder/review/server.py`
-- Test: `tests/review/test_server.py`
-- Test: `tests/review/test_audio_clip.py`
-- Test: `tests/review/test_assets.py`
-
-**Step 1: Write the failing implementation-facing test**
-
-```python
-def test_audio_endpoint_serves_segment_clip_not_parent_wav(tmp_path: Path) -> None:
-    response = client.get("/api/audio/seg1")
-    assert response.status_code == 200
-    assert response.body != parent_wav_bytes
-```
-
-**Step 2: Run test to verify it fails**
-
-Run: `uv run pytest tests/review/test_audio_clip.py::test_build_audio_clip_creates_segment_scoped_clip tests/review/test_server.py::test_audio_endpoint_serves_segment_clip_not_parent_wav -v`
-Expected: FAIL because the endpoint still serves the full parent WAV.
-
-**Step 3: Write minimal implementation**
-
-Implement backend support for:
-- clipped segment WAV generation or materialization under a review-safe artifact path
-- audio payload fields for `clip_url`, `context_url`, `time_start`, `time_end`, and `duration`
-- pose payload timing metadata such as `fps`
-- mel payload timing metadata such as `seconds_per_column`
-
-Keep panel-level errors explicit if any timing data cannot be derived safely.
-
-**Step 4: Run tests to verify they pass**
-
-Run: `uv run pytest tests/review/test_server.py tests/review/test_audio_clip.py tests/review/test_assets.py -v`
-Expected: PASS
-
-**Step 5: Commit**
-
-```bash
-git add src/dance_dataset_builder/review/models.py src/dance_dataset_builder/review/assets.py src/dance_dataset_builder/review/audio_clip.py src/dance_dataset_builder/review/server.py tests/review/test_server.py tests/review/test_audio_clip.py tests/review/test_assets.py
-git commit -m "feat: add timing-aware review payloads"
-```
-
-### Task 3: Add failing UI tests or fixture assertions for synchronized controls
-
-**Files:**
+- Modify: `tests/review/test_assets.py`
 - Modify: `tests/review/test_server.py`
-- Modify: `src/dance_dataset_builder/review/static/index.html`
 
-**Step 1: Write the failing test**
+- [ ] extend `MelAsset` and `PoseAsset` in `src/dance_dataset_builder/review/models.py` with timing fields needed by the frontend
+- [ ] compute mel `seconds_per_column` and pose `fps`/`duration` in `src/dance_dataset_builder/review/assets.py` using `record.time_end - record.time_start` as the canonical segment duration
+- [ ] update `src/dance_dataset_builder/review/server.py` to return `audio.clip_url`, `audio.context_url`, `audio.duration`, and the timing-aware `assets` payload
+- [ ] write tests for new/changed functionality in `tests/review/test_assets.py` and `tests/review/test_server.py` covering successful timing metadata exposure
+- [ ] write tests for error/edge cases in `tests/review/test_assets.py` and `tests/review/test_server.py` covering missing arrays and missing segments without breaking panel-local failures
+- [ ] run tests - must pass before next task: `uv run pytest tests/review/test_assets.py tests/review/test_server.py -v`
 
-```python
-def test_root_serves_sync_controls_and_inspection_toggles(tmp_path: Path) -> None:
-    response = client.get("/")
-    assert 'id="play-button"' in response.text
-    assert 'id="rate-select"' in response.text
-    assert 'id="step-forward-button"' in response.text
-    assert 'id="audio-context-toggle"' in response.text
-    assert 'id="mel-technical-toggle"' in response.text
-```
-
-**Step 2: Run test to verify it fails**
-
-Run: `uv run pytest tests/review/test_server.py::test_root_serves_sync_controls_and_inspection_toggles -v`
-Expected: FAIL because the current page only has previous/next/random controls.
-
-**Step 3: Write minimal implementation**
-
-Update the expected HTML contract for the new playback controls before changing JavaScript behavior.
-
-**Step 4: Run test to verify the failure is specific**
-
-Run: `uv run pytest tests/review/test_server.py::test_root_serves_sync_controls_and_inspection_toggles -v`
-Expected: FAIL only on missing control IDs.
-
-**Step 5: Commit**
-
-```bash
-git add tests/review/test_server.py
-git commit -m "test: define synced review control shell"
-```
-
-### Task 4: Refactor the review page to use a shared segment clock
+### Task 4: Add a playback-control shell for the shared segment clock
 
 **Files:**
 - Modify: `src/dance_dataset_builder/review/static/index.html`
 - Modify: `src/dance_dataset_builder/review/static/app.css`
-- Modify: `src/dance_dataset_builder/review/static/app.js`
-- Test: `tests/review/test_server.py`
-
-**Step 1: Write the failing regression-oriented test**
-
-```python
-def test_root_shell_mentions_segment_timeline_not_view_only(tmp_path: Path) -> None:
-    response = client.get("/")
-    assert "Segment Timeline" in response.text
-```
-
-**Step 2: Run test to verify it fails**
-
-Run: `uv run pytest tests/review/test_server.py::test_root_shell_mentions_segment_timeline_not_view_only -v`
-Expected: FAIL because the current shell has no shared playback timeline.
-
-**Step 3: Write minimal implementation**
-
-Refactor the frontend so:
-- one state object owns `currentTime`, `duration`, `isPlaying`, `playbackRate`, and `loop`
-- pose rendering selects frames by time instead of incrementing by repaint
-- audio playback updates and follows the shared timeline
-- mel renders a synced playhead and uses a more stable default intensity mapping
-- inspection controls expose slow playback, frame stepping, context audio, and technical mel mode
-
-Keep navigation controls for segment-to-segment review intact.
-
-**Step 4: Run tests to verify they pass**
-
-Run: `uv run pytest tests/review/test_server.py -v`
-Expected: PASS
-
-**Step 5: Commit**
-
-```bash
-git add src/dance_dataset_builder/review/static/index.html src/dance_dataset_builder/review/static/app.css src/dance_dataset_builder/review/static/app.js tests/review/test_server.py
-git commit -m "feat: sync review playback to segment timeline"
-```
-
-### Task 5: Add regression coverage for the current fast-pose failure mode
-
-**Files:**
-- Modify: `src/dance_dataset_builder/review/static/app.js`
 - Modify: `tests/review/test_server.py`
-- Create or Modify: `docs/developer.md`
 
-**Step 1: Write the failing regression test**
+- [ ] update `src/dance_dataset_builder/review/static/index.html` to add a segment timeline area with play/pause, timeline slider, playback-rate selector, frame-step buttons, and context-audio toggle
+- [ ] keep existing segment navigation controls (`prev`, `next`, `shuffle`) in `src/dance_dataset_builder/review/static/index.html`
+- [ ] add only the supporting layout rules needed in `src/dance_dataset_builder/review/static/app.css`
+- [ ] write tests for new/changed functionality in `tests/review/test_server.py` asserting the new control IDs and shell labels are present
+- [ ] write tests for error/edge cases in `tests/review/test_server.py` by preserving the existing assertions that legacy review/edit controls are absent
+- [ ] run tests - must pass before next task: `uv run pytest tests/review/test_server.py -v`
 
-```python
-def test_segment_detail_payload_supports_time_based_pose_selection(tmp_path: Path) -> None:
-    payload = client.get("/api/segments/seg1").json()
-    assert payload["assets"]["pose"]["fps"] is not None
-```
-
-Add a developer note expectation if appropriate:
-
-```python
-assert "shared segment clock" in Path("docs/developer.md").read_text(encoding="utf-8")
-```
-
-**Step 2: Run tests to verify they fail where expected**
-
-Run: `uv run pytest tests/review/test_server.py -v`
-Expected: Any remaining failures point to missing or incomplete time-based playback assumptions.
-
-**Step 3: Write minimal implementation**
-
-Tighten the frontend timing logic and add a short developer note describing:
-- why `requestAnimationFrame` cannot be the source of pose timing
-- which payload fields are required for synchronized review playback
-
-**Step 4: Run targeted tests to verify they pass**
-
-Run: `uv run pytest tests/review/test_server.py tests/review/test_audio_clip.py tests/review/test_assets.py -v`
-Expected: PASS
-
-**Step 5: Commit**
-
-```bash
-git add src/dance_dataset_builder/review/static/app.js tests/review/test_server.py tests/review/test_audio_clip.py tests/review/test_assets.py docs/developer.md
-git commit -m "test: lock in review playback timing behavior"
-```
-
-### Task 6: Run final verification for the review stack
+### Task 5: Refactor the frontend to use one shared segment clock
 
 **Files:**
-- Modify: none unless verification exposes defects
-- Test: `tests/review/test_server.py`
-- Test: `tests/review/test_audio_clip.py`
-- Test: `tests/review/test_assets.py`
+- Modify: `src/dance_dataset_builder/review/static/app.js`
+- Modify: `src/dance_dataset_builder/review/static/index.html`
+- Modify: `tests/review/test_server.py`
 
-**Step 1: Run focused review tests**
+- [ ] replace the free-running pose-frame state in `src/dance_dataset_builder/review/static/app.js` with one playback state object that owns `currentTime`, `duration`, `isPlaying`, `playbackRate`, and context-audio mode
+- [ ] update pose rendering in `src/dance_dataset_builder/review/static/app.js` to choose frames from segment time instead of incrementing one frame per `requestAnimationFrame`
+- [ ] update mel rendering in `src/dance_dataset_builder/review/static/app.js` to draw a synced playhead derived from segment time and mel timing metadata
+- [ ] update audio handling in `src/dance_dataset_builder/review/static/app.js` so the default source is the segment clip and the optional toggle swaps to parent-track context audio without changing the shared time model
+- [ ] write tests for new/changed functionality in `tests/review/test_server.py` by keeping the static shell contract aligned with the JS expectations
+- [ ] write tests for error/edge cases through a manual smoke checklist recorded in implementation notes if no headless frontend harness is added
+- [ ] run tests - must pass before next task: `uv run pytest tests/review/test_server.py -v`
 
-Run: `uv run pytest tests/review/test_server.py tests/review/test_audio_clip.py tests/review/test_assets.py -v`
-Expected: PASS
+### Task 6: Document the playback contract
 
-**Step 2: Run broader regression tests around review entrypoints**
+**Files:**
+- Modify: `docs/developer.md`
+- Modify: `README.md`
 
-Run: `uv run pytest tests/review -v`
-Expected: PASS
+- [ ] add a short `Review Playback Contract` note to `docs/developer.md` describing the canonical segment clock and required payload fields
+- [ ] update `README.md` near the review command to describe the synchronized segment timeline and optional parent-audio context mode
+- [ ] write tests for new/changed functionality by verifying documentation references are consistent with the implemented contract during manual review
+- [ ] write tests for error/edge cases by documenting expected degraded behavior for missing timing data or panel-local asset failures
+- [ ] run tests - must pass before next task: `uv run pytest tests/review/test_audio_clip.py tests/review/test_assets.py tests/review/test_server.py tests/test_cli.py -v`
 
-**Step 3: Smoke the CLI review path if present**
+### Task 7: Verify acceptance criteria
 
-Run: `uv run pytest tests/test_cli.py -v`
-Expected: PASS or clear unrelated existing failures only.
+**Files:**
+- Modify: none unless defects are found
 
-**Step 4: Document any remaining risks**
+- [ ] verify all requirements from Overview are implemented
+- [ ] verify edge cases are handled
+- [ ] run full test suite: `uv run pytest tests/`
+- [ ] run e2e tests if project has them: none currently; instead run manual review-app smoke with `uv run dance-pipeline review --config configs/v1.yaml`
+- [ ] verify test coverage meets project standard for the modified review modules
 
-Capture open questions such as:
-- exact pose FPS derivation if source frame timestamps are unavailable
-- whether clipped WAV generation should be cached or recomputed
-- whether mel scaling should eventually support cross-segment comparability
+### Task 8: Update plan status and archive
 
-**Step 5: Commit**
+**Files:**
+- Modify: `docs/plans/2026-04-19-review-playback-fidelity.md`
+- Create: `docs/plans/completed/` if missing
 
-```bash
-git add docs/developer.md
-git commit -m "chore: verify review playback fidelity changes"
-```
+- [ ] mark completed tasks and notes in `docs/plans/2026-04-19-review-playback-fidelity.md`
+- [ ] add any ➕ tasks or ⚠️ blockers discovered during implementation
+- [ ] update `CLAUDE.md` only if the implementation introduces a new durable workflow or rule
+- [ ] move this plan to `docs/plans/completed/`
+- [ ] run a final sanity check that the archived plan matches the shipped implementation
+
+## Post-Completion
+*Items requiring manual intervention or external systems - no checkboxes, informational only*
+
+**Manual verification**:
+- compare the same segment on repeated page reloads and verify pose speed no longer changes with monitor/browser timing
+- switch between segment audio and context audio and verify the default mode remains the truthful review path
+- inspect a segment with missing pose or mel assets and confirm only the affected panel degrades
+
+**External system updates**:
+- none expected unless another consumer starts depending on the review payload schema
