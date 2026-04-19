@@ -7,8 +7,8 @@ from typing import Any
 
 import numpy as np
 
-from dance_dataset_builder.domain.models import DatasetRecord
-from dance_dataset_builder.review.models import MelAsset, PoseAsset, SegmentAssets
+from dance_dataset_builder.domain.models import AbsoluteTrajectory, DatasetRecord
+from dance_dataset_builder.review.models import MelAsset, PoseAsset, SegmentAssets, TrajectoryAsset
 
 
 def resolve_output_path(raw_path: str, output_root: Path) -> Path:
@@ -26,11 +26,13 @@ def load_segment_assets(record: DatasetRecord, *, output_root: Path) -> SegmentA
     segment_duration = max(record.time_end - record.time_start, 0.0)
     mel = _load_mel_asset(record.mel_path, output_root, segment_duration=segment_duration)
     pose = _load_pose_asset(record.pose_norm_path, output_root, segment_duration=segment_duration)
-    if pose.error is not None and record.pose_raw_path and record.pose_raw_path != record.pose_norm_path:
-        raw_pose = _load_pose_asset(record.pose_raw_path, output_root, segment_duration=segment_duration)
-        if raw_pose.error is None:
-            pose = raw_pose
-    return SegmentAssets(mel=mel, pose=pose)
+    trajectory = _load_trajectory_asset(record.trajectory_path, output_root)
+    return SegmentAssets(
+        mel=mel,
+        pose=pose,
+        trajectory=trajectory,
+        world_travel_available=trajectory.available,
+    )
 
 
 def _load_mel_asset(raw_path: str, output_root: Path, *, segment_duration: float) -> MelAsset:
@@ -91,6 +93,35 @@ def _load_pose_asset(raw_path: str, output_root: Path, *, segment_duration: floa
         frames=_coerce_frames(frames),
         fps=fps,
         duration=duration,
+    )
+
+
+def _load_trajectory_asset(
+    trajectory_path: str | None,
+    output_root: Path,
+) -> TrajectoryAsset:
+    if not trajectory_path:
+        return TrajectoryAsset(available=False, error="no trajectory path on record")
+
+    path = resolve_output_path(trajectory_path, output_root)
+    try:
+        data = path.read_bytes()
+    except FileNotFoundError:
+        return TrajectoryAsset(path=str(path), available=False, error=f"Missing trajectory: {path}")
+    except Exception as exc:
+        return TrajectoryAsset(path=str(path), available=False, error=f"Could not read trajectory: {exc}")
+
+    try:
+        traj = AbsoluteTrajectory.model_from_json_bytes(data)
+    except Exception as exc:
+        return TrajectoryAsset(path=str(path), available=False, error=f"Could not parse trajectory: {exc}")
+
+    return TrajectoryAsset(
+        path=str(path),
+        n_frames=len(traj.timestamps),
+        timestamps=traj.timestamps,
+        hip_midpoints_xyz=traj.hip_midpoints_xyz,
+        available=True,
     )
 
 

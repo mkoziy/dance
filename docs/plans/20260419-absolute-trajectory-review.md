@@ -117,12 +117,12 @@
 - Modify: `tests/review/test_assets.py`
 - Modify: `tests/review/test_server.py`
 
-- [ ] extend review asset models to expose normalized pose, raw/world-space trajectory metadata, and availability flags explicitly
-- [ ] update asset loading so the review payload serves both body-centered and world-travel data instead of defaulting silently to one representation
-- [ ] update the segment detail API response to return the data required for trajectory-aware rendering and depth cues
-- [ ] write tests for review asset payload success cases with both pose representations available
-- [ ] write tests for error/edge cases where trajectory/raw pose is missing and the API must degrade explicitly
-- [ ] run tests - must pass before next task
+- [x] extend review asset models to expose normalized pose, raw/world-space trajectory metadata, and availability flags explicitly
+- [x] update asset loading so the review payload serves both body-centered and world-travel data instead of defaulting silently to one representation
+- [x] update the segment detail API response to return the data required for trajectory-aware rendering and depth cues
+- [x] write tests for review asset payload success cases with both pose representations available
+- [x] write tests for error/edge cases where trajectory/raw pose is missing and the API must degrade explicitly
+- [x] run tests - must pass before next task
 
 ### Task 5: Render world-space travel and depth in the review UI
 

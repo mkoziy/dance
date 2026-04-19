@@ -45,9 +45,27 @@ class PoseAsset(_Base):
     error: str | None = None
 
 
+class TrajectoryAsset(_Base):
+    """World-space hip-midpoint trajectory for a segment."""
+
+    path: str | None = None
+    n_frames: int | None = None
+    timestamps: list[float] | None = None
+    hip_midpoints_xyz: list[list[float]] | None = None
+    available: bool = False
+    error: str | None = None
+
+
 class SegmentAssets(_Base):
     mel: MelAsset
     pose: PoseAsset
+    """Normalized (body-centered) pose — used for body-shape inspection."""
+
+    trajectory: TrajectoryAsset = Field(default_factory=TrajectoryAsset)
+    """World-space trajectory — used for whole-body travel rendering."""
+
+    world_travel_available: bool = False
+    """True when trajectory loaded successfully and world-travel view can render."""
 
 
 class AudioClip(_Base):
