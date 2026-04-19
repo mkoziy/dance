@@ -60,6 +60,7 @@ def test_segment_detail_endpoint_returns_record_and_asset_panel_states(tmp_path:
     assert payload["audio"]["time_end"] == 1.0
     assert payload["assets"]["mel"]["error"] is None
     assert payload["assets"]["mel"]["seconds_per_column"] == 0.25
+    assert payload["assets"]["mel"]["display_values"] is not None
     assert payload["assets"]["pose"]["error"] is None
     assert payload["assets"]["pose"]["fps"] == 4.0
     assert payload["assets"]["pose"]["duration"] == 1.0
@@ -77,6 +78,24 @@ def test_audio_endpoint_serves_wav_payload_for_segment(tmp_path: Path) -> None:
     assert response.status_code == 200
     assert response.headers["Content-Type"] == "audio/wav"
     assert response.body.startswith(b"RIFF")
+    assert response.headers["Accept-Ranges"] == "bytes"
+
+
+def test_audio_endpoint_supports_byte_ranges_for_browser_seeking(tmp_path: Path) -> None:
+    output_root = tmp_path / "output"
+    _write_manifest(output_root)
+    _write_assets(output_root)
+    client = create_review_app(output_root).test_client()
+
+    response = client.get("/api/audio/seg1/context", headers={"Range": "bytes=0-127"})
+
+    assert response.status_code == 206
+    assert response.headers["Content-Type"] == "audio/wav"
+    assert response.headers["Accept-Ranges"] == "bytes"
+    assert response.headers["Content-Range"].startswith("bytes 0-127/")
+    assert response.headers["Content-Length"] == "128"
+    assert len(response.body) == 128
+    assert response.body[:4] == b"RIFF"
 
 
 def test_segment_detail_endpoint_keeps_panel_local_errors(tmp_path: Path) -> None:
@@ -119,10 +138,13 @@ def test_root_serves_review_app_shell(tmp_path: Path) -> None:
     assert "Shared segment clock" in response.text
     assert "Playback Rate" in response.text
     assert "Use Context Audio" in response.text
+    assert "Jump to Video" in response.text
     assert 'id="playback-status-label"' in response.text
     assert 'id="play-pause-button"' in response.text
     assert 'id="timeline-slider"' in response.text
     assert 'id="playback-rate-select"' in response.text
+    assert 'id="video-search-input"' in response.text
+    assert 'id="video-jump-select"' in response.text
     assert 'id="step-backward-button"' in response.text
     assert 'id="step-forward-button"' in response.text
     assert 'id="context-audio-toggle"' in response.text

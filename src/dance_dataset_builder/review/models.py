@@ -31,6 +31,7 @@ class MelAsset(_Base):
     path: str | None = None
     shape: list[int] | None = None
     values: list[list[float]] | None = None
+    display_values: list[list[int]] | None = None
     seconds_per_column: float | None = None
     error: str | None = None
 

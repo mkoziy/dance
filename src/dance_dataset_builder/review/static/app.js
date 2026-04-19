@@ -96,6 +96,7 @@ const state = {
   items: [],
   index: -1,
   detail: null,
+  videoIds: [],
   playback: {
     currentTime: 0,
     duration: 0,
@@ -127,6 +128,8 @@ const timelineSlider = document.querySelector("#timeline-slider");
 const currentTimeLabel = document.querySelector("#current-time-label");
 const durationLabel = document.querySelector("#duration-label");
 const playbackStatusLabel = document.querySelector("#playback-status-label");
+const videoSearchInput = document.querySelector("#video-search-input");
+const videoJumpSelect = document.querySelector("#video-jump-select");
 
 function withSuppressedAudioEvents(callback) {
   state.playback.suppressAudioEvents = true;
@@ -278,25 +281,86 @@ function renderMetadata(record) {
   }
 }
 
+function getFilteredVideoIds(query) {
+  const normalizedQuery = query.trim().toLowerCase();
+  if (!normalizedQuery) return state.videoIds;
+  return state.videoIds.filter((videoId) => videoId.toLowerCase().includes(normalizedQuery));
+}
+
+function getFirstIndexForVideo(videoId) {
+  return state.items.findIndex((item) => item.record.video_id === videoId);
+}
+
+function renderVideoJumpOptions({ preserveSelection = false } = {}) {
+  const previousValue = preserveSelection ? videoJumpSelect.value : "";
+  const filteredVideoIds = getFilteredVideoIds(videoSearchInput.value);
+  const selectedVideoId = state.items[state.index]?.record.video_id || "";
+
+  videoJumpSelect.innerHTML = "";
+
+  if (filteredVideoIds.length === 0) {
+    const option = document.createElement("option");
+    option.value = "";
+    option.textContent = "No matching videos";
+    option.disabled = true;
+    option.selected = true;
+    videoJumpSelect.append(option);
+    videoJumpSelect.disabled = true;
+    return filteredVideoIds;
+  }
+
+  filteredVideoIds.forEach((videoId) => {
+    const option = document.createElement("option");
+    option.value = videoId;
+    option.textContent = videoId;
+    videoJumpSelect.append(option);
+  });
+
+  videoJumpSelect.disabled = false;
+  if (preserveSelection && filteredVideoIds.includes(previousValue)) {
+    videoJumpSelect.value = previousValue;
+  } else if (filteredVideoIds.includes(selectedVideoId)) {
+    videoJumpSelect.value = selectedVideoId;
+  } else {
+    videoJumpSelect.selectedIndex = 0;
+  }
+
+  return filteredVideoIds;
+}
+
+async function jumpToVideo(videoId) {
+  if (!videoId) return;
+  const nextIndex = getFirstIndexForVideo(videoId);
+  if (nextIndex < 0 || nextIndex === state.index) {
+    renderVideoJumpOptions({ preserveSelection: true });
+    return;
+  }
+  state.index = nextIndex;
+  await loadCurrentSegment();
+}
+
 function renderMel() {
   const mel = state.detail?.assets?.mel;
   const ctx = melCanvas.getContext("2d");
   ctx.clearRect(0, 0, melCanvas.width, melCanvas.height);
   melError.textContent = mel?.error || "";
-  if (!mel || mel.error || !mel.values) return;
+  const displayValues = mel?.display_values;
+  if (!mel || mel.error || !displayValues) return;
 
-  const rows = mel.values.length;
-  const cols = mel.values[0]?.length || 0;
+  const rows = displayValues.length;
+  const cols = displayValues[0]?.length || 0;
   const cellWidth = melCanvas.width / Math.max(cols, 1);
   const cellHeight = melCanvas.height / Math.max(rows, 1);
-  const flattened = mel.values.flat();
-  const max = Math.max(...flattened, 1);
 
-  mel.values.forEach((row, y) => {
-    row.forEach((value, x) => {
-      const intensity = Math.max(0, Math.min(255, Math.round((value / max) * 255)));
+  displayValues.forEach((row, y) => {
+    row.forEach((intensity, x) => {
       ctx.fillStyle = melColor(intensity);
-      ctx.fillRect(x * cellWidth, y * cellHeight, Math.ceil(cellWidth), Math.ceil(cellHeight));
+      ctx.fillRect(
+        x * cellWidth,
+        (rows - 1 - y) * cellHeight,
+        Math.ceil(cellWidth),
+        Math.ceil(cellHeight),
+      );
     });
   });
 
@@ -445,8 +509,10 @@ async function fetchQueue() {
   const response = await fetch("/api/segments");
   const payload = await response.json();
   state.items = payload.items;
+  state.videoIds = [...new Set(payload.items.map((item) => item.record.video_id))];
   state.index = payload.items.length > 0 ? 0 : -1;
   queueCount.textContent = `${payload.total} segments`;
+  renderVideoJumpOptions();
   await loadCurrentSegment();
 }
 
@@ -469,6 +535,7 @@ async function loadCurrentSegment() {
 
   const selected = state.items[state.index];
   currentPosition.textContent = `${state.index + 1} / ${state.items.length}`;
+  renderVideoJumpOptions({ preserveSelection: true });
 
   const response = await fetch(`/api/segments/${selected.record.segment_id}`);
   state.detail = await response.json();
@@ -505,6 +572,23 @@ contextAudioToggle.addEventListener("change", () => {
   state.playback.useContextAudio = contextAudioToggle.checked;
   refreshAudioSource();
   renderCurrentTime();
+});
+
+videoSearchInput.addEventListener("input", () => {
+  renderVideoJumpOptions();
+});
+
+videoSearchInput.addEventListener("keydown", (event) => {
+  if (event.key !== "Enter") return;
+  const filteredVideoIds = renderVideoJumpOptions({ preserveSelection: true });
+  if (filteredVideoIds.length === 1) {
+    event.preventDefault();
+    jumpToVideo(filteredVideoIds[0]);
+  }
+});
+
+videoJumpSelect.addEventListener("change", () => {
+  jumpToVideo(videoJumpSelect.value);
 });
 
 timelineSlider.addEventListener("input", () => {

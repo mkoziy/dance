@@ -20,6 +20,22 @@
         <div class="topbar-right">
           <span id="current-position" class="position-counter">—</span>
           <span id="queue-count" class="queue-label">0 segments</span>
+          <div class="jump-controls">
+            <label class="field-group field-group--compact" for="video-search-input">
+              <span class="field-label">Jump to Video</span>
+              <input
+                id="video-search-input"
+                class="field-control"
+                type="search"
+                placeholder="Search video_id"
+                autocomplete="off"
+              >
+            </label>
+            <label class="field-group field-group--compact sr-only" for="video-jump-select">
+              <span class="field-label">Matching Videos</span>
+            </label>
+            <select id="video-jump-select" class="field-control jump-select" size="1" aria-label="Matching videos"></select>
+          </div>
         </div>
       </header>
 

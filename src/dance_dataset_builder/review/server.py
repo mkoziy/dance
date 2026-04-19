@@ -36,8 +36,8 @@ class TestClient:
     def __init__(self, app: ReviewApp) -> None:
         self.app = app
 
-    def get(self, path: str) -> Response:
-        return self.app.handle("GET", path)
+    def get(self, path: str, *, headers: dict[str, str] | None = None) -> Response:
+        return self.app.handle("GET", path, headers=headers)
 
 
 class ReviewApp:
@@ -49,10 +49,18 @@ class ReviewApp:
     def test_client(self) -> TestClient:
         return TestClient(self)
 
-    def handle(self, method: str, raw_path: str, *, body: bytes | None = None) -> Response:
+    def handle(
+        self,
+        method: str,
+        raw_path: str,
+        *,
+        body: bytes | None = None,
+        headers: dict[str, str] | None = None,
+    ) -> Response:
         parsed = urlparse(raw_path)
         path = parsed.path
         query = parse_qs(parsed.query)
+        request_headers = headers or {}
 
         try:
             if method == "GET" and path == "/":
@@ -67,7 +75,7 @@ class ReviewApp:
                 segment_id = path.rsplit("/", 1)[-1]
                 return self._json_response(self._segment_detail(segment_id))
             if method == "GET" and path.startswith("/api/audio/"):
-                return self._audio_response(path)
+                return self._audio_response(path, request_headers=request_headers)
         except KeyError:
             return self._json_response({"error": "segment not found"}, status=HTTPStatus.NOT_FOUND)
         except FileNotFoundError as exc:
@@ -115,7 +123,7 @@ class ReviewApp:
             },
         }
 
-    def _audio_response(self, path: str) -> Response:
+    def _audio_response(self, path: str, *, request_headers: dict[str, str]) -> Response:
         audio_kind = "clip"
         segment_id = path.removeprefix("/api/audio/")
         if segment_id.endswith("/clip"):
@@ -126,10 +134,30 @@ class ReviewApp:
         records_by_id = {record.segment_id: record for record in self._records()}
         clip = build_audio_clip(records_by_id[segment_id], output_root=self.output_root)
         audio_path = clip.context_path if audio_kind == "context" else clip.path
+        body = audio_path.read_bytes()
+        body_length = len(body)
+        range_header = request_headers.get("Range")
+        response_headers = {
+            "Content-Type": "audio/wav",
+            "Accept-Ranges": "bytes",
+        }
+
+        if range_header:
+            start, end = _parse_byte_range(range_header, body_length)
+            chunk = body[start : end + 1]
+            response_headers["Content-Range"] = f"bytes {start}-{end}/{body_length}"
+            response_headers["Content-Length"] = str(len(chunk))
+            return Response(
+                status_code=HTTPStatus.PARTIAL_CONTENT,
+                body=chunk,
+                headers=response_headers,
+            )
+
+        response_headers["Content-Length"] = str(body_length)
         return Response(
             status_code=HTTPStatus.OK,
-            body=audio_path.read_bytes(),
-            headers={"Content-Type": "audio/wav"},
+            body=body,
+            headers=response_headers,
         )
 
     def _serve_static(self, filename: str, content_type: str) -> Response:
@@ -202,3 +230,32 @@ def _parse_optional_float(value: str | None) -> float | None:
         return None
     return float(value)
 
+
+def _parse_byte_range(value: str, total_size: int) -> tuple[int, int]:
+    if total_size <= 0:
+        raise ValueError("Audio file is empty")
+    if not value.startswith("bytes="):
+        raise ValueError(f"Unsupported Range header: {value}")
+
+    range_spec = value.removeprefix("bytes=").strip()
+    if "," in range_spec:
+        raise ValueError(f"Multiple byte ranges are not supported: {value}")
+
+    start_text, _, end_text = range_spec.partition("-")
+    if not _:
+        raise ValueError(f"Invalid Range header: {value}")
+
+    if start_text == "":
+        suffix_length = int(end_text)
+        if suffix_length <= 0:
+            raise ValueError(f"Invalid Range header: {value}")
+        start = max(total_size - suffix_length, 0)
+        end = total_size - 1
+    else:
+        start = int(start_text)
+        end = total_size - 1 if end_text == "" else int(end_text)
+
+    if start < 0 or end < start or start >= total_size:
+        raise ValueError(f"Range out of bounds for {total_size} bytes: {value}")
+
+    return start, min(end, total_size - 1)

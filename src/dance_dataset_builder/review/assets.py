@@ -50,6 +50,7 @@ def _load_mel_asset(raw_path: str, output_root: Path, *, segment_duration: float
         )
 
     values = array.astype(np.float32, copy=False).tolist()
+    display_values = _mel_display_values(array)
     seconds_per_column = None
     if array.shape[0] > 0 and segment_duration > 0:
         seconds_per_column = segment_duration / float(array.shape[0])
@@ -57,6 +58,7 @@ def _load_mel_asset(raw_path: str, output_root: Path, *, segment_duration: float
         path=str(path),
         shape=list(array.shape),
         values=_coerce_matrix(values),
+        display_values=display_values,
         seconds_per_column=seconds_per_column,
     )
 
@@ -94,6 +96,25 @@ def _load_pose_asset(raw_path: str, output_root: Path, *, segment_duration: floa
 
 def _coerce_matrix(values: list[list[Any]]) -> list[list[float]]:
     return [[float(item) for item in row] for row in values]
+
+
+def _mel_display_values(array: np.ndarray) -> list[list[int]]:
+    if array.size == 0:
+        return []
+
+    finite = array[np.isfinite(array)]
+    if finite.size == 0:
+        return [[0 for _ in range(array.shape[0])] for _ in range(array.shape[1])]
+
+    value_min = float(finite.min())
+    value_max = float(finite.max())
+    if value_max <= value_min:
+        normalized = np.zeros_like(array, dtype=np.float32)
+    else:
+        normalized = (array.astype(np.float32, copy=False) - value_min) / (value_max - value_min)
+
+    normalized = np.clip(normalized, 0.0, 1.0)
+    return np.rint(normalized.T * 255.0).astype(np.uint8).tolist()
 
 
 def _coerce_frames(frames: list[list[list[Any]]]) -> list[list[list[float]]]:
