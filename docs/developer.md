@@ -94,6 +94,36 @@ time bridge between:
 It exposes helpers for beat-to-frame and beat-to-mel slicing plus duration
 consistency checks.
 
+## Review Playback Contract
+
+The local review app in `src/dance_dataset_builder/review/` does not free-run
+pose playback from browser repaint timing. It uses the dataset segment as the
+canonical clock:
+
+- segment time `0.0` maps to `DatasetRecord.time_start`
+- segment duration is `DatasetRecord.time_end - DatasetRecord.time_start`
+- pose, mel, and audio panels all render from the same segment-local
+  `currentTime`
+
+The `GET /api/segments/<segment_id>` payload must provide enough timing data
+for the static frontend to render from that shared clock:
+
+- `audio.clip_url`: default truthful review path for the segment-scoped WAV
+- `audio.context_url`: optional parent-track WAV for broader listening context
+- `audio.duration`: canonical segment duration used to initialize playback
+- `audio.time_start` and `audio.time_end`: absolute timing in the source track
+- `assets.pose.fps`: derived as `pose_frames / segment_duration`
+- `assets.pose.duration`: segment duration reused by the pose panel
+- `assets.mel.seconds_per_column`: derived as
+  `segment_duration / mel_frame_count`
+
+Degraded behavior is intentionally panel-local. Missing pose or mel arrays
+should only disable the affected panel and surface its `error` field; the rest
+of the review page stays usable. Missing timing metadata means the frontend can
+no longer promise synchronized playback, so any consumer of this payload should
+prefer pausing or disabling timeline-driven playback rather than inventing
+browser-timing fallbacks.
+
 ## Tensor Shapes
 
 - waveform: `[samples]`

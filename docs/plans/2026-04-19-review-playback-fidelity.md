@@ -172,9 +172,11 @@
 
 - [ ] add a short `Review Playback Contract` note to `docs/developer.md` describing the canonical segment clock and required payload fields
 - [ ] update `README.md` near the review command to describe the synchronized segment timeline and optional parent-audio context mode
-- [ ] write tests for new/changed functionality by verifying documentation references are consistent with the implemented contract during manual review
-- [ ] write tests for error/edge cases by documenting expected degraded behavior for missing timing data or panel-local asset failures
-- [ ] run tests - must pass before next task: `uv run pytest tests/review/test_audio_clip.py tests/review/test_assets.py tests/review/test_server.py tests/test_cli.py -v`
+- [x] add a short `Review Playback Contract` note to `docs/developer.md` describing the canonical segment clock and required payload fields
+- [x] update `README.md` near the review command to describe the synchronized segment timeline and optional parent-audio context mode
+- [x] write tests for new/changed functionality by verifying documentation references are consistent with the implemented contract during manual review
+- [x] write tests for error/edge cases by documenting expected degraded behavior for missing timing data or panel-local asset failures
+- [x] run tests - must pass before next task: `uv run pytest tests/review/test_audio_clip.py tests/review/test_assets.py tests/review/test_server.py tests/test_cli.py -v`
 
 ### Task 7: Verify acceptance criteria
 
