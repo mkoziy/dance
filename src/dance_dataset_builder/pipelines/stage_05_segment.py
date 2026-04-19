@@ -5,8 +5,8 @@ For each video present in both the audio index (stage 02) and the pose index
 
 1. Builds an AlignmentGrid (stage 04 alignment check runs here).
 2. Validates pose–audio duration consistency; skips the video on failure.
-3. Slices the video into beat-aligned Segment windows.
-4. Applies quality filtering (joint visibility, minimum duration).
+3. Slices the video into phrase-aligned Segment windows.
+4. Applies quality filtering (joint visibility, energy, motion, minimum duration).
 5. Writes per-video segment JSON files and the global segment index.
 
 Outputs:
@@ -28,7 +28,7 @@ from dance_dataset_builder.domain.models import AudioFeatures, PoseSequence, Seg
 from dance_dataset_builder.segmentation.filter import filter_segment
 from dance_dataset_builder.segmentation.segmenter import (
     build_alignment_grid_for_video,
-    segment_video,
+    segment_video_by_phrases,
 )
 from dance_dataset_builder.utils.alignment import check_alignment
 
@@ -56,7 +56,7 @@ def process_video_segments(
 ) -> list[Segment]:
     """Segment a single video and return kept segments.
 
-    Returns an empty list if alignment fails or the pose array cannot be loaded.
+    Returns an empty list if alignment fails or the pose/mel arrays cannot be loaded.
     """
     video_id = af.video_id
 
@@ -86,25 +86,34 @@ def process_video_segments(
         logger.warning("[{}] Could not load pose array: {}", video_id, exc)
         return []
 
+    try:
+        mel_array = np.load(af.mel_path)
+    except Exception as exc:
+        logger.warning("[{}] Could not load mel array: {}", video_id, exc)
+        return []
+
     seg_cfg = config.segmentation
 
-    # Generate raw segments
-    # Temporary bridge until Task 8 switches stage 05 to phrase-aligned segmentation.
-    beats_per_segment = 8
-    stride = max(1, beats_per_segment // seg_cfg.stride_phrases)
-
-    raw_segments = segment_video(
+    # Generate raw phrase-aligned segments.
+    raw_segments = segment_video_by_phrases(
         grid=grid,
         audio_features=af,
         video_id=video_id,
-        beats_per_segment=beats_per_segment,
-        stride=stride,
+        stride_phrases=seg_cfg.stride_phrases,
     )
 
     # Quality filter
     kept: list[Segment] = []
     for seg in raw_segments:
-        if filter_segment(seg, grid, pose_raw, seg_cfg):
+        if filter_segment(
+            seg,
+            grid,
+            pose_raw,
+            seg_cfg,
+            mel_array=mel_array,
+            sr=af.sample_rate,
+            hop_length=config.beat_tracking.hop_length,
+        ):
             kept.append(seg)
         else:
             logger.debug("[{}] Dropped segment {} (quality filter)", video_id, seg.id)

@@ -30,6 +30,9 @@ def make_audio_features(
     bpm: float = 120.0,
     n_beats: int = 16,
     duration: float = 8.0,
+    downbeat_timestamps: list[float] | None = None,
+    bars_per_phrase: int = 4,
+    mel_path: str = "dummy.npy",
 ) -> AudioFeatures:
     beat_interval = 60.0 / bpm
     beat_timestamps = [i * beat_interval for i in range(n_beats)]
@@ -39,7 +42,9 @@ def make_audio_features(
         duration=duration,
         bpm=bpm,
         beat_timestamps=beat_timestamps,
-        mel_path="dummy.npy",
+        downbeat_timestamps=downbeat_timestamps or [],
+        bars_per_phrase=bars_per_phrase,
+        mel_path=mel_path,
     )
 
 
@@ -66,6 +71,13 @@ def write_pose_array(path: Path, n_frames: int = 240) -> None:
     rng = np.random.default_rng(42)
     pose = rng.standard_normal((n_frames, N_JOINTS, 3)).astype(np.float32)
     np.save(path, pose)
+
+
+def write_mel_array(path: Path, duration: float, value: float = -10.0) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    n_frames = int(np.ceil(duration * SR / 512)) + 1
+    mel = np.full((n_frames, 128), value, dtype=np.float32)
+    np.save(path, mel)
 
 
 def make_pipeline_config(output_root: Path, **seg_kwargs) -> PipelineConfig:
@@ -141,17 +153,56 @@ class TestRunStage05Basic:
         result = run_stage_05(config, [af], [ps], tmp_path)
         assert result == []
 
-    def test_returns_segments_for_valid_video(self, tmp_path: Path):
-        af = make_audio_features(bpm=120.0, n_beats=16, duration=8.0)
+    def test_low_mel_energy_rejects_segments(self, tmp_path: Path):
+        mel_path = tmp_path / "audio" / "mel" / "vid0001.npy"
+        write_mel_array(mel_path, duration=8.0, value=-60.0)
+        af = make_audio_features(
+            bpm=120.0,
+            n_beats=16,
+            duration=8.0,
+            downbeat_timestamps=[0.0, 2.0, 4.0, 6.0, 8.0],
+            mel_path=str(mel_path),
+        )
         pose_path = tmp_path / "poses" / "raw" / "vid0001.npy"
         write_pose_array(pose_path, n_frames=240)
         ps = make_pose_sequence(raw_path=str(pose_path))
-        config = make_pipeline_config(tmp_path)
+        config = make_pipeline_config(
+            tmp_path,
+            min_visible_joint_ratio=0.0,
+            min_mel_energy_db=-20.0,
+        )
+
+        result = run_stage_05(config, [af], [ps], tmp_path)
+
+        assert result == []
+
+    def test_returns_segments_for_valid_video(self, tmp_path: Path):
+        mel_path = tmp_path / "audio" / "mel" / "vid0001.npy"
+        write_mel_array(mel_path, duration=8.0)
+        af = make_audio_features(
+            bpm=120.0,
+            n_beats=16,
+            duration=8.0,
+            downbeat_timestamps=[0.0, 2.0, 4.0, 6.0, 8.0],
+            mel_path=str(mel_path),
+        )
+        pose_path = tmp_path / "poses" / "raw" / "vid0001.npy"
+        write_pose_array(pose_path, n_frames=240)
+        ps = make_pose_sequence(raw_path=str(pose_path))
+        config = make_pipeline_config(tmp_path, min_visible_joint_ratio=0.0)
         result = run_stage_05(config, [af], [ps], tmp_path)
         assert len(result) > 0
 
     def test_uses_configured_alignment_tolerance(self, tmp_path: Path):
-        af = make_audio_features(bpm=120.0, n_beats=16, duration=8.132)
+        mel_path = tmp_path / "audio" / "mel" / "vid0001.npy"
+        write_mel_array(mel_path, duration=8.132)
+        af = make_audio_features(
+            bpm=120.0,
+            n_beats=16,
+            duration=8.132,
+            downbeat_timestamps=[0.0, 2.0, 4.0, 6.0, 8.0],
+            mel_path=str(mel_path),
+        )
         pose_path = tmp_path / "poses" / "raw" / "vid0001.npy"
         write_pose_array(pose_path, n_frames=240)
         ps = make_pose_sequence(raw_path=str(pose_path), duration=8.0)
@@ -190,8 +241,16 @@ class TestRunStage05Basic:
 
 class TestRunStage05SegmentCount:
     def test_non_overlapping_produces_correct_count(self, tmp_path: Path):
-        # Transitional config still yields 2 beat-window segments for 8 seconds of 120 BPM audio.
-        af = make_audio_features(bpm=120.0, n_beats=16, duration=8.0)
+        mel_path = tmp_path / "audio" / "mel" / "vid0001.npy"
+        write_mel_array(mel_path, duration=8.0)
+        af = make_audio_features(
+            bpm=120.0,
+            n_beats=16,
+            duration=8.0,
+            downbeat_timestamps=[0.0, 2.0, 4.0, 6.0, 8.0],
+            bars_per_phrase=2,
+            mel_path=str(mel_path),
+        )
         pose_path = tmp_path / "poses" / "raw" / "vid0001.npy"
         write_pose_array(pose_path, n_frames=240)
         ps = make_pose_sequence(raw_path=str(pose_path))
@@ -200,7 +259,16 @@ class TestRunStage05SegmentCount:
         assert len(result) == 2
 
     def test_sliding_window_produces_more_segments(self, tmp_path: Path):
-        af = make_audio_features(bpm=120.0, n_beats=16, duration=8.0)
+        mel_path = tmp_path / "audio" / "mel" / "vid0001.npy"
+        write_mel_array(mel_path, duration=8.0)
+        af = make_audio_features(
+            bpm=120.0,
+            n_beats=16,
+            duration=8.0,
+            downbeat_timestamps=[0.0, 2.0, 4.0, 6.0, 8.0],
+            bars_per_phrase=2,
+            mel_path=str(mel_path),
+        )
         pose_path = tmp_path / "poses" / "raw" / "vid0001.npy"
         write_pose_array(pose_path, n_frames=240)
         ps = make_pose_sequence(raw_path=str(pose_path))
@@ -215,6 +283,27 @@ class TestRunStage05SegmentCount:
         )
         result_sliding = run_stage_05(config_sliding, [af], [ps], tmp_path, force=True)
         assert len(result_sliding) > len(result_no_overlap)
+
+    def test_phrase_segments_start_on_downbeats(self, tmp_path: Path):
+        mel_path = tmp_path / "audio" / "mel" / "vid0001.npy"
+        write_mel_array(mel_path, duration=16.0)
+        af = make_audio_features(
+            bpm=120.0,
+            n_beats=32,
+            duration=16.0,
+            downbeat_timestamps=[0.0, 2.0, 4.0, 6.0, 8.0, 10.0, 12.0, 14.0, 16.0],
+            bars_per_phrase=4,
+            mel_path=str(mel_path),
+        )
+        pose_path = tmp_path / "poses" / "raw" / "vid0001.npy"
+        write_pose_array(pose_path, n_frames=480)
+        ps = make_pose_sequence(raw_path=str(pose_path), n_frames=480, duration=16.0)
+        config = make_pipeline_config(tmp_path, stride_phrases=1, min_visible_joint_ratio=0.0)
+
+        result = run_stage_05(config, [af], [ps], tmp_path)
+
+        assert [seg.time_start for seg in result] == pytest.approx([0.0, 8.0])
+        assert [seg.beat_start for seg in result] == [0, 16]
 
     def test_timestamps_increase_monotonically(self, tmp_path: Path):
         af = make_audio_features(bpm=120.0, n_beats=16, duration=8.0)
@@ -294,7 +383,16 @@ class TestRunStage05Outputs:
         audio_index = []
         pose_index = []
         for vid in ("vid0001", "vid0002"):
-            af = make_audio_features(video_id=vid, bpm=120.0, n_beats=16, duration=8.0)
+            mel_path = tmp_path / "audio" / "mel" / f"{vid}.npy"
+            write_mel_array(mel_path, duration=8.0)
+            af = make_audio_features(
+                video_id=vid,
+                bpm=120.0,
+                n_beats=16,
+                duration=8.0,
+                downbeat_timestamps=[0.0, 2.0, 4.0, 6.0, 8.0],
+                mel_path=str(mel_path),
+            )
             pose_path = tmp_path / "poses" / "raw" / f"{vid}.npy"
             write_pose_array(pose_path, n_frames=240)
             ps = make_pose_sequence(video_id=vid, raw_path=str(pose_path))
@@ -305,5 +403,5 @@ class TestRunStage05Outputs:
         result = run_stage_05(config, audio_index, pose_index, tmp_path)
         assert (tmp_path / "segments" / "vid0001.json").exists()
         assert (tmp_path / "segments" / "vid0002.json").exists()
-        # 2 videos × 2 segments each = 4
-        assert len(result) == 4
+        # 2 videos × 1 phrase-aligned segment each = 2
+        assert len(result) == 2

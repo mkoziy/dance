@@ -180,13 +180,13 @@ across all joints → reject if below `min_motion_activity`.
 - Modify: `src/dance_dataset_builder/pipelines/stage_05_segment.py`
 - Modify: `tests/pipelines/test_stage_05.py`
 
-- [ ] in `process_video_segments()`: replace `segment_video()` call with
+- [x] in `process_video_segments()`: replace `segment_video()` call with
   `segment_video_by_phrases()`
-- [ ] load mel array from `af.mel_path` (`np.load`) and pass to `filter_segment()` as `mel_array`
-- [ ] pass `sr=af.sample_rate` and `hop_length=config.beat_tracking.hop_length` to `filter_segment()`
-- [ ] pass `config.segmentation.stride_phrases` to new segmenter
-- [ ] update tests to reflect phrase-aligned output (segments start at downbeats)
-- [ ] run `uv run pytest tests/pipelines/test_stage_05.py -q` — must pass
+- [x] load mel array from `af.mel_path` (`np.load`) and pass to `filter_segment()` as `mel_array`
+- [x] pass `sr=af.sample_rate` and `hop_length=config.beat_tracking.hop_length` to `filter_segment()`
+- [x] pass `config.segmentation.stride_phrases` to new segmenter
+- [x] update tests to reflect phrase-aligned output (segments start at downbeats)
+- [x] run `uv run pytest tests/pipelines/test_stage_05.py -q` — must pass
 
 ### Task 9: Verify acceptance criteria
 
