@@ -47,10 +47,21 @@ Primary models are defined in `src/dance_dataset_builder/domain/models.py`.
 - Beat indices are still preserved for downstream slicing, but stage 05 now
   generates segments from detected phrase boundaries.
 
+`AbsoluteTrajectory`
+- Per-segment world-space movement artifact derived from raw pose.
+- Fields: `timestamps` (per-frame seconds from segment start),
+  `hip_midpoints_xyz` (per-frame [x, y, z] position of the hip midpoint in
+  MediaPipe world coordinates).
+- Materialized to `output/trajectories/<segment_id>.json` during stage 08.
+- Referenced from `DatasetRecord.trajectory_path`; absent when raw pose is
+  unavailable.
+
 `DatasetRecord`
 - Training-facing merged record written to `dataset/metadata.jsonl`.
 - Adds `segment_text_summary` and `cluster_text_summary` on top of the segment,
   feature, split, and QA fields.
+- Also carries optional `trajectory_path` pointing to the per-segment
+  `AbsoluteTrajectory` JSON artifact.
 
 `QAMetrics`
 - `visible_joint_ratio`
@@ -124,6 +135,21 @@ no longer promise synchronized playback, so any consumer of this payload should
 prefer pausing or disabling timeline-driven playback rather than inventing
 browser-timing fallbacks.
 
+The pose panel supports two view modes, controlled by a toggle in the UI:
+
+- world-travel view (default): the stick figure moves across the canvas using
+  per-frame hip midpoint deltas from `assets.trajectory.hip_midpoints_xyz`.
+  Landmark `z` coordinates modulate joint radius to convey depth. Requires
+  `assets.world_travel_available == true`.
+- body-centered view: normalized pose with hip pinned to canvas center, no
+  translation applied.
+
+When trajectory data is absent (`world_travel_available == false`), the UI
+falls back to body-centered rendering regardless of the toggle state, and
+labels the panel with a degradation warning. The `assets.trajectory` payload
+field always exists; `trajectory.available` and `trajectory.error` indicate
+its state explicitly.
+
 ## Tensor Shapes
 
 - waveform: `[samples]`
@@ -137,6 +163,8 @@ The model-facing arrays stored in metadata are:
 - `mel_path`: `[T_mel, 128]` with default config
 - `pose_raw_path`: `[T_pose, 33, 3]`
 - `pose_norm_path`: `[T_pose, 33, 3]`
+- `trajectory_path`: JSON with `timestamps` `[T_pose]` and
+  `hip_midpoints_xyz` `[T_pose, 3]`
 
 `T_mel` and `T_pose` may differ for the same segment.
 
@@ -253,6 +281,24 @@ Structure descriptors:
 - left/right alternation
 - symmetry score
 - stationarity versus travel
+
+Raw-pose / world-space travel features (derived from `AbsoluteTrajectory` hip
+midpoints, not from normalized pose):
+
+- `travel_displacement_x`: signed x displacement from first to last frame
+- `travel_displacement_y`: signed y displacement from first to last frame
+- `travel_displacement_z`: signed z displacement from first to last frame
+- `travel_path_length`: total cumulative path length (sum of frame-to-frame
+  distances)
+- `travel_distance_x`: cumulative absolute x travel
+- `travel_distance_y`: cumulative absolute y travel
+- `travel_distance_z`: cumulative absolute z travel
+- `travel_speed_mean`: mean frame-to-frame travel speed
+- `travel_speed_max`: peak frame-to-frame travel speed
+
+These features are non-zero even when the dancer remains stationary relative
+to their own body (i.e. normalized-pose travel is zeroed by hip-centering).
+They are absent when no raw pose is available for the segment.
 
 Audio segment features in `src/dance_dataset_builder/features/audio_segment.py`:
 

@@ -97,6 +97,12 @@ segment clip from `audio.clip_url`; the UI can also switch to the parent-track
 context source from `audio.context_url` without changing the shared segment
 clock.
 
+Pose playback defaults to world-travel view, where the stick figure moves
+across the canvas using the segment's absolute trajectory (hip midpoint in
+world coordinates). A toggle switches to body-centered view, which keeps the
+hip at the canvas center. When no trajectory artifact is available the UI
+degrades to body-centered rendering and labels the panel accordingly.
+
 The review app serves on `http://127.0.0.1:8000` by default. Override the bind
 address or port with `--host` and `--port`:
 
@@ -161,7 +167,7 @@ Each line in `dataset/metadata.jsonl` is a `DatasetRecord` with:
 - identity: `segment_id`, `video_id`
 - timing: `time_start`, `time_end`, `bpm`, `beat_timestamps`
 - phrase metadata: `bars_per_phrase` on segment records in `artifacts/05_segment_index.jsonl`
-- array paths: `mel_path`, `pose_raw_path`, `pose_norm_path`
+- array paths: `mel_path`, `pose_raw_path`, `pose_norm_path`, `trajectory_path` (optional)
 - derived annotations: `motion_features`, `audio_features`, `cluster_id`, `split`
 - QA and labeling: `qa`, `segment_text_summary`, `cluster_text_summary`
 
