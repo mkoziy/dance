@@ -9,10 +9,13 @@ import pytest
 
 from dance_dataset_builder.dataset.assembler import (
     assemble_record,
+    extract_hip_trajectory,
     save_segment_arrays,
+    save_segment_trajectory,
     validate_record,
 )
 from dance_dataset_builder.domain.models import (
+    AbsoluteTrajectory,
     AudioFeatures,
     DatasetRecord,
     PoseSequence,
@@ -252,6 +255,136 @@ class TestSaveSegmentArrays:
 
 
 # ---------------------------------------------------------------------------
+# extract_hip_trajectory — correctness and edge cases
+# ---------------------------------------------------------------------------
+
+
+class TestExtractHipTrajectory:
+    def test_returns_absolute_trajectory(self):
+        n = 10
+        pose = np.zeros((n, 33, 3), dtype=np.float32)
+        ts = [i / 30.0 for i in range(n)]
+        traj = extract_hip_trajectory(pose, ts)
+        assert isinstance(traj, AbsoluteTrajectory)
+
+    def test_timestamps_preserved(self):
+        n = 5
+        pose = np.zeros((n, 33, 3), dtype=np.float32)
+        ts = [i * 0.05 for i in range(n)]
+        traj = extract_hip_trajectory(pose, ts)
+        assert traj.timestamps == ts
+
+    def test_hip_midpoint_computed_correctly(self):
+        n = 3
+        pose = np.zeros((n, 33, 3), dtype=np.float32)
+        pose[:, 23, :] = [0.1, 0.2, 0.3]
+        pose[:, 24, :] = [0.3, 0.4, 0.5]
+        ts = [0.0, 0.033, 0.066]
+        traj = extract_hip_trajectory(pose, ts)
+        expected = [0.2, 0.3, 0.4]
+        assert traj.hip_midpoints_xyz[0] == pytest.approx(expected, abs=1e-5)
+
+    def test_length_matches_frames(self):
+        n = 7
+        pose = np.random.default_rng(0).standard_normal((n, 33, 3)).astype(np.float32)
+        ts = [i / 30.0 for i in range(n)]
+        traj = extract_hip_trajectory(pose, ts)
+        assert len(traj.timestamps) == n
+        assert len(traj.hip_midpoints_xyz) == n
+
+    def test_wrong_pose_shape_raises(self):
+        pose = np.zeros((10, 17, 3), dtype=np.float32)
+        ts = [i / 30.0 for i in range(10)]
+        with pytest.raises(ValueError, match="Expected shape"):
+            extract_hip_trajectory(pose, ts)
+
+    def test_timestamp_length_mismatch_raises(self):
+        pose = np.zeros((5, 33, 3), dtype=np.float32)
+        ts = [0.0, 0.033]  # only 2 timestamps for 5 frames
+        with pytest.raises(ValueError, match="frame_timestamps length"):
+            extract_hip_trajectory(pose, ts)
+
+    def test_minimal_single_frame(self):
+        pose = np.zeros((1, 33, 3), dtype=np.float32)
+        pose[0, 23, :] = [0.05, 0.0, 0.0]
+        pose[0, 24, :] = [0.15, 0.0, 0.0]
+        traj = extract_hip_trajectory(pose, [0.0])
+        assert traj.hip_midpoints_xyz[0] == pytest.approx([0.1, 0.0, 0.0], abs=1e-5)
+
+    def test_empty_pose_returns_empty_trajectory(self):
+        pose = np.zeros((0, 33, 3), dtype=np.float32)
+        traj = extract_hip_trajectory(pose, [])
+        assert traj.timestamps == []
+        assert traj.hip_midpoints_xyz == []
+
+
+# ---------------------------------------------------------------------------
+# save_segment_trajectory — file persistence
+# ---------------------------------------------------------------------------
+
+
+class TestSaveSegmentTrajectory:
+    def _make_pose_and_timestamps(self, n: int = 30) -> tuple[np.ndarray, list[float]]:
+        rng = np.random.default_rng(1)
+        pose = rng.standard_normal((n, 33, 3)).astype(np.float32)
+        ts = [i / 30.0 for i in range(n)]
+        return pose, ts
+
+    def test_returns_segment_with_trajectory_path(self, tmp_path: Path):
+        seg = make_segment()
+        pose, ts = self._make_pose_and_timestamps()
+        updated = save_segment_trajectory(seg, pose, ts, tmp_path)
+        assert updated.trajectory_path is not None
+        assert updated.trajectory_path != ""
+
+    def test_trajectory_file_created(self, tmp_path: Path):
+        seg = make_segment()
+        pose, ts = self._make_pose_and_timestamps()
+        updated = save_segment_trajectory(seg, pose, ts, tmp_path)
+        assert Path(updated.trajectory_path).exists()
+
+    def test_trajectory_file_is_valid_json(self, tmp_path: Path):
+        seg = make_segment()
+        pose, ts = self._make_pose_and_timestamps(n=5)
+        updated = save_segment_trajectory(seg, pose, ts, tmp_path)
+        traj = AbsoluteTrajectory.model_from_json_bytes(
+            Path(updated.trajectory_path).read_bytes()
+        )
+        assert len(traj.timestamps) == 5
+        assert len(traj.hip_midpoints_xyz) == 5
+
+    def test_segment_id_in_trajectory_path(self, tmp_path: Path):
+        seg = make_segment()
+        pose, ts = self._make_pose_and_timestamps()
+        updated = save_segment_trajectory(seg, pose, ts, tmp_path)
+        assert seg.id in updated.trajectory_path
+
+    def test_trajectory_values_match_hip_midpoints(self, tmp_path: Path):
+        seg = make_segment()
+        n = 4
+        pose = np.zeros((n, 33, 3), dtype=np.float32)
+        pose[:, 23, :] = [0.1, 0.0, 0.0]
+        pose[:, 24, :] = [0.3, 0.0, 0.0]
+        ts = [i / 30.0 for i in range(n)]
+        updated = save_segment_trajectory(seg, pose, ts, tmp_path)
+        traj = AbsoluteTrajectory.model_from_json_bytes(
+            Path(updated.trajectory_path).read_bytes()
+        )
+        for pt in traj.hip_midpoints_xyz:
+            assert pt == pytest.approx([0.2, 0.0, 0.0], abs=1e-5)
+
+    def test_empty_slice_produces_empty_trajectory(self, tmp_path: Path):
+        seg = make_segment()
+        pose = np.zeros((0, 33, 3), dtype=np.float32)
+        updated = save_segment_trajectory(seg, pose, [], tmp_path)
+        traj = AbsoluteTrajectory.model_from_json_bytes(
+            Path(updated.trajectory_path).read_bytes()
+        )
+        assert traj.timestamps == []
+        assert traj.hip_midpoints_xyz == []
+
+
+# ---------------------------------------------------------------------------
 # assemble_record — field mapping
 # ---------------------------------------------------------------------------
 
@@ -333,6 +466,16 @@ class TestAssembleRecord:
         assert record.cluster_id is None
         assert record.split is None
         assert record.qa is None
+        assert record.trajectory_path is None
+
+    def test_trajectory_path_propagated(self):
+        seg = self._make_full_segment().model_copy(
+            update={"trajectory_path": "trajectories/seg.json"}
+        )
+        af = make_audio_features()
+        ps = make_pose_sequence()
+        record = assemble_record(seg, af, ps)
+        assert record.trajectory_path == "trajectories/seg.json"
 
 
 # ---------------------------------------------------------------------------

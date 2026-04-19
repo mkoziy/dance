@@ -17,12 +17,16 @@ from typing import Any
 import numpy as np
 
 from dance_dataset_builder.domain.models import (
+    AbsoluteTrajectory,
     AudioFeatures,
     DatasetRecord,
     PoseSequence,
     Segment,
 )
 from dance_dataset_builder.utils.alignment import AlignmentGrid, mel_frames_for_beats
+
+_LEFT_HIP = 23
+_RIGHT_HIP = 24
 
 
 def save_segment_arrays(
@@ -101,6 +105,83 @@ def save_segment_arrays(
     )
 
 
+def extract_hip_trajectory(
+    pose_raw_slice: np.ndarray,
+    frame_timestamps: list[float],
+) -> AbsoluteTrajectory:
+    """Derive per-frame hip midpoint positions from a raw pose slice.
+
+    Parameters
+    ----------
+    pose_raw_slice:
+        Raw pose array for a single segment, shape ``[F, 33, 3]``.
+    frame_timestamps:
+        Timestamps in seconds aligned to each frame, length must equal ``F``.
+
+    Returns
+    -------
+    AbsoluteTrajectory
+
+    Raises
+    ------
+    ValueError
+        If ``pose_raw_slice`` has wrong number of dimensions or if the number
+        of timestamps does not match the number of frames.
+    """
+    if pose_raw_slice.ndim != 3 or pose_raw_slice.shape[1:] != (33, 3):
+        raise ValueError(f"Expected shape [F, 33, 3], got {pose_raw_slice.shape}")
+    n_frames = pose_raw_slice.shape[0]
+    if len(frame_timestamps) != n_frames:
+        raise ValueError(
+            f"frame_timestamps length {len(frame_timestamps)} != n_frames {n_frames}"
+        )
+
+    hip_mids = (
+        0.5 * (pose_raw_slice[:, _LEFT_HIP, :] + pose_raw_slice[:, _RIGHT_HIP, :])
+    ).tolist()
+
+    return AbsoluteTrajectory(
+        timestamps=list(frame_timestamps),
+        hip_midpoints_xyz=hip_mids,
+    )
+
+
+def save_segment_trajectory(
+    segment: Segment,
+    pose_raw_slice: np.ndarray,
+    frame_timestamps: list[float],
+    output_root: Path,
+) -> Segment:
+    """Derive and persist the absolute trajectory artifact for a segment.
+
+    Parameters
+    ----------
+    segment:
+        Segment record whose ``id`` is used to name the output file.
+    pose_raw_slice:
+        Raw pose array for this segment, shape ``[F, 33, 3]``.
+    frame_timestamps:
+        Timestamps in seconds for each frame in the slice.
+    output_root:
+        Pipeline output root; trajectory is written under
+        ``trajectories/``.
+
+    Returns
+    -------
+    Segment
+        A copy of *segment* with ``trajectory_path`` filled in.
+    """
+    trajectory = extract_hip_trajectory(pose_raw_slice, frame_timestamps)
+
+    traj_dir = output_root / "trajectories"
+    traj_dir.mkdir(parents=True, exist_ok=True)
+
+    traj_path = traj_dir / f"{segment.id}.json"
+    traj_path.write_bytes(trajectory.model_dump_json_bytes())
+
+    return segment.model_copy(update={"trajectory_path": str(traj_path)})
+
+
 def assemble_record(
     segment: Segment,
     audio_features: AudioFeatures,
@@ -135,6 +216,7 @@ def assemble_record(
         mel_path=segment.mel_path,
         pose_raw_path=segment.pose_raw_path,
         pose_norm_path=segment.pose_norm_path,
+        trajectory_path=segment.trajectory_path,
         motion_features=segment.motion_features,
         audio_features=segment.audio_features,
         cluster_id=segment.cluster_id,
