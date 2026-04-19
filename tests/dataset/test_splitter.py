@@ -5,13 +5,9 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-import numpy as np
-import pytest
-
 from dance_dataset_builder.config.schema import DatasetConfig, PipelineConfig
 from dance_dataset_builder.dataset.splitter import assign_splits, write_split_assignments
 from dance_dataset_builder.domain.models import DatasetRecord
-
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -256,7 +252,7 @@ class TestEdgeCases:
         config = make_config(split_seed=77)
         r1 = assign_splits(records, config)
         r2 = assign_splits(records, config)
-        for a, b in zip(r1, r2):
+        for a, b in zip(r1, r2, strict=False):
             assert a.split == b.split
 
     def test_different_seeds_differ_when_strata_large(self):
@@ -304,7 +300,7 @@ class TestWriteSplitAssignments:
         assigned = assign_splits(records, config)
         write_split_assignments(assigned, tmp_path)
         metadata = tmp_path / "dataset" / "metadata.jsonl"
-        lines = [l for l in metadata.read_text().splitlines() if l.strip()]
+        lines = [line for line in metadata.read_text().splitlines() if line.strip()]
         assert len(lines) == n * 2
 
     def test_jsonl_contains_split_field(self, tmp_path: Path):

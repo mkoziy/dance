@@ -65,12 +65,12 @@ across all joints → reject if below `min_motion_activity`.
 **Files:**
 - Modify: `pyproject.toml`
 
-- [ ] add madmom via git ref to `dependencies` (fixes Python 3.10 `collections.Callable` issue):
+- [x] add madmom via git ref to `dependencies` (fixes Python 3.10 `collections.Callable` issue):
   `"madmom @ git+https://github.com/CPJKU/madmom.git"`
-- [ ] pin `"numpy>=1.24,<2.0"` (madmom incompatible with numpy 2.x)
-- [ ] add `madmom` to mypy `[[tool.mypy.overrides]]` ignore list in `pyproject.toml`
-- [ ] run `uv sync` to verify resolution
-- [ ] run `uv run pytest tests/audio/ -q` — existing tests must still pass
+- [x] pin `"numpy>=1.24,<2.0"` (madmom incompatible with numpy 2.x)
+- [x] add `madmom` to mypy `[[tool.mypy.overrides]]` ignore list in `pyproject.toml`
+- [x] run `uv sync` to verify resolution
+- [x] run `uv run pytest tests/audio/ -q` — existing tests must still pass
 
 ### Task 2: Update SegmentationConfig
 
@@ -79,17 +79,17 @@ across all joints → reject if below `min_motion_activity`.
 - Modify: `configs/v1.yaml`
 - Modify: `tests/config/test_loader.py`
 
-- [ ] in `SegmentationConfig`: remove `beats_per_segment` and `stride` fields and their validators
-- [ ] add `phrase_detection_fallback_bars: int = 4` with positive-int validator
-- [ ] add `stride_phrases: int = 1` with positive-int validator
-- [ ] add `min_mel_energy_db: float = -40.0` (no constraint — dB can be negative)
-- [ ] add `min_motion_activity: float = 0.02` with non-negative validator
-- [ ] update `configs/v1.yaml` segmentation section: remove old keys, add new ones
-- [ ] update `tests/pipelines/test_stage_05.py` fixtures to use new config fields (removes
+- [x] in `SegmentationConfig`: remove `beats_per_segment` and `stride` fields and their validators
+- [x] add `phrase_detection_fallback_bars: int = 4` with positive-int validator
+- [x] add `stride_phrases: int = 1` with positive-int validator
+- [x] add `min_mel_energy_db: float = -40.0` (no constraint — dB can be negative)
+- [x] add `min_motion_activity: float = 0.02` with non-negative validator
+- [x] update `configs/v1.yaml` segmentation section: remove old keys, add new ones
+- [x] update `tests/pipelines/test_stage_05.py` fixtures to use new config fields (removes
   forward-breakage — stage_05 tests use `SegmentationConfig`, so must be fixed here)
-- [ ] write tests: valid config loads correctly with new fields
-- [ ] write tests: invalid values (zero stride, negative fallback) raise ValidationError
-- [ ] run `uv run pytest tests/config/ tests/pipelines/test_stage_05.py -q` — must pass
+- [x] write tests: valid config loads correctly with new fields
+- [x] write tests: invalid values (zero stride, negative fallback) raise ValidationError
+- [x] run `uv run pytest tests/config/ tests/pipelines/test_stage_05.py -q` — must pass
 
 ### Task 3: Update AudioFeatures domain model
 
@@ -97,12 +97,12 @@ across all joints → reject if below `min_motion_activity`.
 - Modify: `src/dance_dataset_builder/domain/models.py`
 - Modify: `tests/domain/test_models.py`
 
-- [ ] add `downbeat_timestamps: list[float] = []` to `AudioFeatures`
-- [ ] add `bars_per_phrase: int = 4` to `AudioFeatures`
-- [ ] add `bars_per_phrase: int | None = None` to `Segment` (optional trace metadata)
-- [ ] verify existing `AudioFeatures` serialisation round-trips still work (new fields have defaults)
-- [ ] write tests: `AudioFeatures` with and without downbeat fields serialises/deserialises correctly
-- [ ] run `uv run pytest tests/domain/ -q` — must pass
+- [x] add `downbeat_timestamps: list[float] = []` to `AudioFeatures`
+- [x] add `bars_per_phrase: int = 4` to `AudioFeatures`
+- [x] add `bars_per_phrase: int | None = None` to `Segment` (optional trace metadata)
+- [x] verify existing `AudioFeatures` serialisation round-trips still work (new fields have defaults)
+- [x] write tests: `AudioFeatures` with and without downbeat fields serialises/deserialises correctly
+- [x] run `uv run pytest tests/domain/ -q` — must pass
 
 ### Task 4: Add downbeat detection and phrase length functions
 
@@ -110,15 +110,15 @@ across all joints → reject if below `min_motion_activity`.
 - Modify: `src/dance_dataset_builder/audio/features.py`
 - Modify: `tests/audio/test_features.py`
 
-- [ ] add `compute_downbeat_features(waveform, sr) -> dict` using madmom
+- [x] add `compute_downbeat_features(waveform, sr) -> dict` using madmom
   `DBNDownBeatTrackingProcessor`; returns `{"downbeat_timestamps": list[float]}`
-- [ ] add `detect_phrase_length(downbeat_timestamps, waveform, sr, fallback_bars) -> int`
+- [x] add `detect_phrase_length(downbeat_timestamps, waveform, sr, fallback_bars) -> int`
   using chroma autocorrelation: compute chroma frames, aggregate per bar, autocorrelate,
   find first peak in `[2, 4, 8]`, return fallback if peak confidence < 0.3
-- [ ] (madmom mypy override already added in Task 1)
-- [ ] write unit tests for `compute_downbeat_features` with a synthetic 4/4 waveform
-- [ ] write unit tests for `detect_phrase_length`: 4-bar phrase, 8-bar phrase, fallback case
-- [ ] run `uv run pytest tests/audio/ -q` — must pass
+- [x] (madmom mypy override already added in Task 1)
+- [x] write unit tests for `compute_downbeat_features` with a synthetic 4/4 waveform
+- [x] write unit tests for `detect_phrase_length`: 4-bar phrase, 8-bar phrase, fallback case
+- [x] run `uv run pytest tests/audio/ -q` — must pass
 
 ### Task 5: Update stage_02 to call downbeat detection
 
@@ -126,18 +126,18 @@ across all joints → reject if below `min_motion_activity`.
 - Modify: `src/dance_dataset_builder/pipelines/stage_02_audio.py`
 - Modify: `tests/pipelines/test_stage_02.py`
 
-- [ ] in `process_video_audio()`: call `compute_downbeat_features(waveform, sr)` after beat features
-- [ ] call `detect_phrase_length(downbeat_timestamps, waveform, sr, fallback_bars=4)` — use
+- [x] in `process_video_audio()`: call `compute_downbeat_features(waveform, sr)` after beat features
+- [x] call `detect_phrase_length(downbeat_timestamps, waveform, sr, fallback_bars=4)` — use
   hardcoded fallback here (config doesn't reach this function; phrase_detection_fallback_bars
   comes from SegmentationConfig, not BeatTrackingConfig — pass it as parameter)
-- [ ] populate `downbeat_timestamps` and `bars_per_phrase` on returned `AudioFeatures`
-- [ ] update stage_02 function signature to accept `seg_config` or just `fallback_bars: int`
+- [x] populate `downbeat_timestamps` and `bars_per_phrase` on returned `AudioFeatures`
+- [x] update stage_02 function signature to accept `seg_config` or just `fallback_bars: int`
   and pass from `PipelineConfig`
-- [ ] write tests: `process_video_audio` returns `AudioFeatures` with non-empty
+- [x] write tests: `process_video_audio` returns `AudioFeatures` with non-empty
   `downbeat_timestamps` and valid `bars_per_phrase`
-- [ ] write tests: madmom failure (empty audio) falls back gracefully — `downbeat_timestamps=[]`,
+- [x] write tests: madmom failure (empty audio) falls back gracefully — `downbeat_timestamps=[]`,
   `bars_per_phrase=fallback`
-- [ ] run `uv run pytest tests/pipelines/test_stage_02.py -q` — must pass
+- [x] run `uv run pytest tests/pipelines/test_stage_02.py -q` — must pass
 
 ### Task 6: Add phrase-based segmenter
 
@@ -145,16 +145,16 @@ across all joints → reject if below `min_motion_activity`.
 - Modify: `src/dance_dataset_builder/segmentation/segmenter.py`
 - Modify: `tests/segmentation/test_segmenter.py`
 
-- [ ] add `segment_video_by_phrases(grid, audio_features, video_id, stride_phrases) -> list[Segment]`
-- [ ] logic: group `downbeat_timestamps` into phrases of `bars_per_phrase` bars each; tile from
+- [x] add `segment_video_by_phrases(grid, audio_features, video_id, stride_phrases) -> list[Segment]`
+- [x] logic: group `downbeat_timestamps` into phrases of `bars_per_phrase` bars each; tile from
   first downbeat with `stride_phrases` phrase step; map phrase boundaries to beat indices via
   `AlignmentGrid`; populate `bars_per_phrase` on each `Segment`
-- [ ] handle edge case: `downbeat_timestamps` empty → fall back to first beat as start
-- [ ] keep old `segment_video()` intact (do not delete — tests reference it)
-- [ ] write tests: phrase-length=4 bars produces segments starting at downbeats
-- [ ] write tests: stride_phrases=2 produces 50% overlap
-- [ ] write tests: empty downbeats falls back to beat 0
-- [ ] run `uv run pytest tests/segmentation/test_segmenter.py -q` — must pass
+- [x] handle edge case: `downbeat_timestamps` empty → fall back to first beat as start
+- [x] keep old `segment_video()` intact (do not delete — tests reference it)
+- [x] write tests: phrase-length=4 bars produces segments starting at downbeats
+- [x] write tests: stride_phrases=2 produces 50% overlap
+- [x] write tests: empty downbeats falls back to beat 0
+- [x] run `uv run pytest tests/segmentation/test_segmenter.py -q` — must pass
 
 ### Task 7: Add energy and motion quality filters
 
@@ -162,17 +162,17 @@ across all joints → reject if below `min_motion_activity`.
 - Modify: `src/dance_dataset_builder/segmentation/filter.py`
 - Modify: `tests/segmentation/test_filter.py`
 
-- [ ] extend `filter_segment()` signature:
+- [x] extend `filter_segment()` signature:
   `mel_array: np.ndarray | None = None, sr: int = 22050, hop_length: int = 512`
-- [ ] add mel energy gate: compute mel frame indices from `segment.time_start/time_end` using
+- [x] add mel energy gate: compute mel frame indices from `segment.time_start/time_end` using
   `mel_frame = int(t * sr / hop_length)`, slice `mel_array`, take mean dB, reject if below
   `config.min_mel_energy_db`; skip gate if `mel_array is None`
-- [ ] add motion activity gate: from `pose_raw` slice, compute frame-to-frame L2 displacement
+- [x] add motion activity gate: from `pose_raw` slice, compute frame-to-frame L2 displacement
   averaged over all joints and all frames; reject if below `config.min_motion_activity`
-- [ ] write tests: segment with low mel energy is rejected
-- [ ] write tests: segment with high energy but static pose is rejected
-- [ ] write tests: `mel_array=None` skips energy gate (backward compat)
-- [ ] run `uv run pytest tests/segmentation/test_filter.py -q` — must pass
+- [x] write tests: segment with low mel energy is rejected
+- [x] write tests: segment with high energy but static pose is rejected
+- [x] write tests: `mel_array=None` skips energy gate (backward compat)
+- [x] run `uv run pytest tests/segmentation/test_filter.py -q` — must pass
 
 ### Task 8: Update stage_05 to use phrase segmenter and new filters
 
@@ -180,21 +180,21 @@ across all joints → reject if below `min_motion_activity`.
 - Modify: `src/dance_dataset_builder/pipelines/stage_05_segment.py`
 - Modify: `tests/pipelines/test_stage_05.py`
 
-- [ ] in `process_video_segments()`: replace `segment_video()` call with
+- [x] in `process_video_segments()`: replace `segment_video()` call with
   `segment_video_by_phrases()`
-- [ ] load mel array from `af.mel_path` (`np.load`) and pass to `filter_segment()` as `mel_array`
-- [ ] pass `sr=af.sample_rate` and `hop_length=config.beat_tracking.hop_length` to `filter_segment()`
-- [ ] pass `config.segmentation.stride_phrases` to new segmenter
-- [ ] update tests to reflect phrase-aligned output (segments start at downbeats)
-- [ ] run `uv run pytest tests/pipelines/test_stage_05.py -q` — must pass
+- [x] load mel array from `af.mel_path` (`np.load`) and pass to `filter_segment()` as `mel_array`
+- [x] pass `sr=af.sample_rate` and `hop_length=config.beat_tracking.hop_length` to `filter_segment()`
+- [x] pass `config.segmentation.stride_phrases` to new segmenter
+- [x] update tests to reflect phrase-aligned output (segments start at downbeats)
+- [x] run `uv run pytest tests/pipelines/test_stage_05.py -q` — must pass
 
 ### Task 9: Verify acceptance criteria
 
-- [ ] run full test suite: `uv run pytest`
-- [ ] run lint: `uv run ruff check src tests`
-- [ ] run type check: `uv run mypy src`
-- [ ] manual smoke: run `uv run dance-pipeline --config configs/v1.yaml` on one sample video,
-  inspect segment timestamps against song structure
+- [x] run full test suite: `uv run pytest`
+- [x] run lint: `uv run ruff check src tests`
+- [x] run type check: `uv run mypy src`
+- [x] manual smoke: run `uv run dance-pipeline --config configs/v1.yaml` on one sample video,
+  inspect segment timestamps against song structure (skipped - requires manual listening/inspection)
 
 ### Task 10: Update documentation
 
@@ -202,8 +202,8 @@ across all joints → reject if below `min_motion_activity`.
 - Modify: `docs/developer.md` (if segmentation section exists)
 - Move: this plan → `docs/plans/completed/`
 
-- [ ] update `docs/developer.md` segmentation section if it describes the old beat-window approach
-- [ ] move this plan to `docs/plans/completed/20260419-phrase-aligned-segmentation.md`
+- [x] update `docs/developer.md` segmentation section if it describes the old beat-window approach
+- [x] move this plan to `docs/plans/completed/20260419-phrase-aligned-segmentation.md`
 
 ## Post-Completion
 

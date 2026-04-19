@@ -102,18 +102,27 @@ class PoseConfig(_Base):
 
 
 class SegmentationConfig(_Base):
-    beats_per_segment: int = 8
-    stride: int = 8
+    phrase_detection_fallback_bars: int = 4
+    stride_phrases: int = 1
+    min_mel_energy_db: float = -40.0
+    min_motion_activity: float = 0.02
     min_visible_joint_ratio: float = 0.7
     min_duration: float = 1.0
     min_beat_confidence: float = 0.5
     alignment_tolerance: float = 0.1
 
-    @field_validator("beats_per_segment", "stride")
+    @field_validator("phrase_detection_fallback_bars", "stride_phrases")
     @classmethod
     def _positive_int(cls, v: int) -> int:
         if v <= 0:
             raise ValueError(f"Must be positive, got {v}")
+        return v
+
+    @field_validator("min_motion_activity")
+    @classmethod
+    def _non_negative_float(cls, v: float) -> float:
+        if v < 0:
+            raise ValueError(f"Must be non-negative, got {v}")
         return v
 
     @field_validator("min_visible_joint_ratio", "min_beat_confidence")

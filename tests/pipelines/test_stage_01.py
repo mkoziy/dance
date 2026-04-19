@@ -24,16 +24,16 @@ SHORT_VIDEO = FIXTURES_DIR / "short_2s.mp4"
 
 
 def _make_meta(**kwargs) -> VideoMetadata:  # type: ignore[no-untyped-def]
-    defaults = dict(
-        id="vid0001",
-        path="/data/vid0001.mp4",
-        duration=30.0,
-        width=1920,
-        height=1080,
-        fps=30.0,
-        codec="h264",
-        has_audio=True,
-    )
+    defaults = {
+        "id": "vid0001",
+        "path": "/data/vid0001.mp4",
+        "duration": 30.0,
+        "width": 1920,
+        "height": 1080,
+        "fps": 30.0,
+        "codec": "h264",
+        "has_audio": True,
+    }
     defaults.update(kwargs)
     return VideoMetadata(**defaults)
 
@@ -140,7 +140,7 @@ class TestRunStage01:
 
         manifest = _manifest_path(output_root)
         assert manifest.exists()
-        lines = [l for l in manifest.read_text().splitlines() if l.strip()]
+        lines = [line for line in manifest.read_text().splitlines() if line.strip()]
         assert len(lines) == 1
         assert len(result) == 1
 
@@ -293,7 +293,7 @@ class TestStage01Integration:
         run_stage_01(PipelineConfig(), SAMPLE_VIDEO.parent, output_root)
 
         manifest = _manifest_path(output_root)
-        lines = [l.strip() for l in manifest.read_text().splitlines() if l.strip()]
+        lines = [line.strip() for line in manifest.read_text().splitlines() if line.strip()]
         for line in lines:
             record = json.loads(line)
             assert "id" in record

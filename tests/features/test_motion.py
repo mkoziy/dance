@@ -400,25 +400,25 @@ class TestMotionFeatureScaler:
         return matrix
 
     def test_fit_transform_shape_preserved(self):
-        X = self._make_matrix()
+        matrix = self._make_matrix()
         scaler = MotionFeatureScaler()
-        X_norm = scaler.fit_transform(X)
-        assert X_norm.shape == X.shape
+        matrix_norm = scaler.fit_transform(matrix)
+        assert matrix_norm.shape == matrix.shape
 
     def test_transformed_mean_near_zero(self):
-        X = self._make_matrix(50)
+        matrix = self._make_matrix(50)
         scaler = MotionFeatureScaler()
-        X_norm = scaler.fit_transform(X)
-        np.testing.assert_allclose(X_norm.mean(axis=0), 0.0, atol=1e-4)
+        matrix_norm = scaler.fit_transform(matrix)
+        np.testing.assert_allclose(matrix_norm.mean(axis=0), 0.0, atol=1e-4)
 
     def test_transformed_std_near_one(self):
-        X = self._make_matrix(50)
+        matrix = self._make_matrix(50)
         scaler = MotionFeatureScaler()
-        X_norm = scaler.fit_transform(X)
+        matrix_norm = scaler.fit_transform(matrix)
         # Columns with nonzero variance should have std ~1
-        nonzero_std = X.std(axis=0) > 1e-8
+        nonzero_std = matrix.std(axis=0) > 1e-8
         if nonzero_std.any():
-            np.testing.assert_allclose(X_norm[:, nonzero_std].std(axis=0), 1.0, atol=1e-4)
+            np.testing.assert_allclose(matrix_norm[:, nonzero_std].std(axis=0), 1.0, atol=1e-4)
 
     def test_transform_before_fit_raises(self):
         scaler = MotionFeatureScaler()
@@ -426,14 +426,14 @@ class TestMotionFeatureScaler:
             scaler.transform(np.zeros((5, 3)))
 
     def test_to_dict_round_trip(self):
-        X = self._make_matrix()
+        matrix = self._make_matrix()
         scaler = MotionFeatureScaler()
-        scaler.fit(X)
+        scaler.fit(matrix)
         d = scaler.to_dict()
         scaler2 = MotionFeatureScaler.from_dict(d)
-        X_norm1 = scaler.transform(X)
-        X_norm2 = scaler2.transform(X)
-        np.testing.assert_allclose(X_norm1, X_norm2, atol=1e-6)
+        matrix_norm1 = scaler.transform(matrix)
+        matrix_norm2 = scaler2.transform(matrix)
+        np.testing.assert_allclose(matrix_norm1, matrix_norm2, atol=1e-6)
 
     def test_to_dict_before_fit_raises(self):
         scaler = MotionFeatureScaler()
@@ -441,11 +441,11 @@ class TestMotionFeatureScaler:
             scaler.to_dict()
 
     def test_constant_column_not_nan(self):
-        X = self._make_matrix(10)
+        matrix = self._make_matrix(10)
         # Set first column to constant
-        X[:, 0] = 5.0
+        matrix[:, 0] = 5.0
         scaler = MotionFeatureScaler()
-        X_norm = scaler.fit_transform(X)
-        assert not np.any(np.isnan(X_norm))
+        matrix_norm = scaler.fit_transform(matrix)
+        assert not np.any(np.isnan(matrix_norm))
         # Constant column should become all zeros
-        np.testing.assert_allclose(X_norm[:, 0], 0.0, atol=1e-5)
+        np.testing.assert_allclose(matrix_norm[:, 0], 0.0, atol=1e-5)

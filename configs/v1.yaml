@@ -30,8 +30,10 @@ pose:
   interpolation_max_gap: 5  # frames; gaps larger than this are masked, not interpolated
 
 segmentation:
-  beats_per_segment: 8
-  stride: 8               # stride=beats_per_segment → no overlap; stride=4 → 50% overlap
+  phrase_detection_fallback_bars: 4
+  stride_phrases: 1       # transitional stage_05 uses 1=non-overlap, 2=50% overlap
+  min_mel_energy_db: -40.0
+  min_motion_activity: 0.02
   min_visible_joint_ratio: 0.7
   min_duration: 1.0       # seconds
   min_beat_confidence: 0.5

@@ -41,10 +41,12 @@ def _write_config(tmp_path: Path) -> Path:
                     "max_duration": 30.0,
                 },
                 "segmentation": {
-                    "beats_per_segment": 4,
-                    "stride": 4,
+                    "phrase_detection_fallback_bars": 4,
+                    "stride_phrases": 1,
                     "min_visible_joint_ratio": 0.1,
                     "min_duration": 1.0,
+                    "min_mel_energy_db": -100.0,
+                    "min_motion_activity": 0.0,
                 },
                 "clustering": {
                     "n_clusters": 2,
@@ -117,6 +119,26 @@ def _deterministic_beat_features(
         "beat_timestamps": beat_timestamps,
         "beat_frames": beat_frames,
     }
+
+
+def _deterministic_downbeat_features(
+    waveform: np.ndarray,
+    sr: int = FIXTURE_SR,
+) -> dict[str, object]:
+    duration_s = len(waveform) / sr
+    beat_timestamps = _synth_audio_beats(duration_s)
+    downbeat_timestamps = beat_timestamps[::4]
+    return {"downbeat_timestamps": downbeat_timestamps}
+
+
+def _deterministic_phrase_length(
+    downbeat_timestamps: list[float],
+    waveform: np.ndarray,
+    sr: int = FIXTURE_SR,
+    fallback_bars: int = 4,
+) -> int:
+    del downbeat_timestamps, waveform, sr
+    return fallback_bars
 
 
 def _deterministic_pose_sequence(
@@ -192,6 +214,14 @@ def _run_pipeline(
     monkeypatch.setattr(
         "dance_dataset_builder.pipelines.stage_02_audio.compute_beat_features",
         _deterministic_beat_features,
+    )
+    monkeypatch.setattr(
+        "dance_dataset_builder.pipelines.stage_02_audio.compute_downbeat_features",
+        _deterministic_downbeat_features,
+    )
+    monkeypatch.setattr(
+        "dance_dataset_builder.pipelines.stage_02_audio.detect_phrase_length",
+        _deterministic_phrase_length,
     )
     monkeypatch.setattr(
         "dance_dataset_builder.pipelines.stage_03_pose.extract_pose_sequence",

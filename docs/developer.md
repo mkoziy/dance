@@ -12,7 +12,7 @@ Top-level packages:
 - `io/`: filesystem scanning and ffprobe metadata extraction
 - `audio/`: waveform extraction and full-video audio features
 - `pose/`: frame decoding, pose extraction, normalization, QA metrics
-- `segmentation/`: beat-aligned segment generation and filtering
+- `segmentation/`: phrase-aligned segment generation and filtering
 - `features/`: per-segment motion and audio descriptors
 - `dataset/`: record assembly, split assignment, weak text labels, JSONL writing
 - `clustering/`: feature-matrix assembly, KMeans, reporting
@@ -33,7 +33,7 @@ Primary models are defined in `src/dance_dataset_builder/domain/models.py`.
 `AudioFeatures`
 - Video-level audio artefact index.
 - Fields: `video_id`, `sample_rate`, `duration`, `bpm`, `beat_timestamps`,
-  `mel_path`.
+  `downbeat_timestamps`, `bars_per_phrase`, `mel_path`.
 
 `PoseSequence`
 - Full-video pose artefact index.
@@ -41,9 +41,11 @@ Primary models are defined in `src/dance_dataset_builder/domain/models.py`.
   `norm_path`.
 
 `Segment`
-- Beat-aligned central record produced by segmentation.
+- Phrase-aligned central record produced by segmentation.
 - Includes beat range, time range, frame range, per-segment array paths, and
   optional feature/cluster/QA annotations.
+- Beat indices are still preserved for downstream slicing, but stage 05 now
+  generates segments from detected phrase boundaries.
 
 `DatasetRecord`
 - Training-facing merged record written to `dataset/metadata.jsonl`.
@@ -78,7 +80,9 @@ Timing rules:
 - frame timestamps come from decoded frame PTS values
 - mel frames live on the `hop_length / sample_rate` grid
 - beat timestamps come from `librosa.beat.beat_track`
-- segment alignment is beat-based, not resampling-based
+- downbeat timestamps come from madmom downbeat tracking
+- segment alignment is phrase-based, with beat indices used as the shared
+  slicing reference rather than any resampling step
 
 `AlignmentGrid` in `src/dance_dataset_builder/utils/alignment.py` is the shared
 time bridge between:
@@ -126,8 +130,10 @@ Notable defaults from `configs/v1.yaml`:
 - `audio.sample_rate = 22050`
 - `beat_tracking.hop_length = 512`
 - `beat_tracking.n_mel_bins = 128`
-- `segmentation.beats_per_segment = 8`
-- `segmentation.stride = 8`
+- `segmentation.phrase_detection_fallback_bars = 4`
+- `segmentation.stride_phrases = 1`
+- `segmentation.min_mel_energy_db = -40.0`
+- `segmentation.min_motion_activity = 0.02`
 - `clustering.n_clusters = 16`
 - `dataset.train_ratio = 0.8`
 - `dataset.val_ratio = 0.1`
@@ -142,7 +148,7 @@ Notable defaults from `configs/v1.yaml`:
 `stage_02_audio`
 - input: manifest
 - output: `AudioFeatures[]`, extracted WAVs, video-level mel arrays,
-  `artifacts/02_audio_index.jsonl`
+  beat/downbeat metadata, phrase-length estimates, `artifacts/02_audio_index.jsonl`
 
 `stage_03_pose`
 - input: manifest
@@ -152,6 +158,8 @@ Notable defaults from `configs/v1.yaml`:
 `stage_05_segment`
 - input: audio index + pose index
 - output: `Segment[]`, per-video segment JSON, `artifacts/05_segment_index.jsonl`
+- stage 05 builds phrase-aligned windows from the first detected downbeat,
+  then drops low-quality candidates using visibility, mel-energy, and motion-activity gates
 
 `stage_08_assemble`
 - input: segments + audio index + pose index
@@ -246,7 +254,8 @@ Routine verification commands:
 
 ```bash
 uv run pytest tests/
-uv run pre-commit run --all-files
+uv run ruff check src tests
+uv run mypy src
 ```
 
 For targeted work, prefer the smallest relevant test module before the full

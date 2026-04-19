@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import numpy as np
-import pytest
 
 from dance_dataset_builder.utils.alignment import (
     AlignmentGrid,
@@ -14,7 +13,6 @@ from dance_dataset_builder.utils.alignment import (
     seconds_to_frame,
     seconds_to_mel_frame,
 )
-
 
 # ---------------------------------------------------------------------------
 # Fixtures

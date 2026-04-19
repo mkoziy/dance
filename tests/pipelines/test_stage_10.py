@@ -3,13 +3,9 @@
 from __future__ import annotations
 
 import json
-import math
-import tempfile
 from pathlib import Path
-from typing import Any
 
 import numpy as np
-import pytest
 
 from dance_dataset_builder.domain.models import DatasetRecord, QAMetrics
 from dance_dataset_builder.pipelines.stage_10_qa import (
@@ -20,7 +16,6 @@ from dance_dataset_builder.pipelines.stage_10_qa import (
     validate_record_files,
     validate_record_values,
 )
-
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -345,7 +340,7 @@ class TestRunStage10:
     def test_report_written(self, tmp_path: Path):
         config = self._make_config()
         records = make_records(10)
-        report = run_stage_10(config, records, tmp_path, check_files=False)
+        run_stage_10(config, records, tmp_path, check_files=False)
         report_file = tmp_path / "artifacts" / "10_qa_report.json"
         assert report_file.exists()
 

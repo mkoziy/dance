@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-import pytest
 import orjson
+import pytest
 from pydantic import ValidationError
 
 from dance_dataset_builder.domain.models import (
@@ -16,7 +16,6 @@ from dance_dataset_builder.domain.models import (
     SegmentFeatures,
     VideoMetadata,
 )
-
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -190,6 +189,18 @@ class TestAudioFeatures:
         assert af.video_id == "vid0001"
         assert af.bpm == 120.0
         assert len(af.beat_timestamps) == 4
+        assert af.downbeat_timestamps == []
+        assert af.bars_per_phrase == 4
+
+    def test_construction_with_phrase_metadata(self):
+        af = make_audio_features().model_copy(
+            update={
+                "downbeat_timestamps": [0.0, 2.0, 4.0, 6.0],
+                "bars_per_phrase": 8,
+            }
+        )
+        assert af.downbeat_timestamps == [0.0, 2.0, 4.0, 6.0]
+        assert af.bars_per_phrase == 8
 
     def test_missing_field_raises(self):
         with pytest.raises(ValidationError):
@@ -225,6 +236,7 @@ class TestSegment:
     def test_construction_minimal(self):
         seg = make_segment()
         assert seg.id == "vid0001_seg0000"
+        assert seg.bars_per_phrase is None
         assert seg.cluster_id is None
         assert seg.split is None
         assert seg.qa is None
@@ -235,6 +247,7 @@ class TestSegment:
             update={
                 "cluster_id": 3,
                 "split": "train",
+                "bars_per_phrase": 4,
                 "qa": make_qa(),
                 "motion_features": {"speed": 1.2},
                 "audio_features": {"bpm": 120.0},
@@ -242,6 +255,7 @@ class TestSegment:
         )
         assert seg2.cluster_id == 3
         assert seg2.split == "train"
+        assert seg2.bars_per_phrase == 4
         assert seg2.qa is not None
         assert seg2.motion_features == {"speed": 1.2}
 
@@ -360,6 +374,15 @@ class TestOrjsonRoundTrip:
 
     def test_audio_features_roundtrip(self):
         self._roundtrip(make_audio_features())
+
+    def test_audio_features_roundtrip_with_phrase_metadata(self):
+        af = make_audio_features().model_copy(
+            update={
+                "downbeat_timestamps": [0.0, 2.0, 4.0],
+                "bars_per_phrase": 8,
+            }
+        )
+        self._roundtrip(af)
 
     def test_pose_sequence_roundtrip(self):
         # PoseSequence has 900 timestamps — just check keys survive

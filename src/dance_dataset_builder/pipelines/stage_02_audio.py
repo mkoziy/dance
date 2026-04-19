@@ -19,8 +19,9 @@ from loguru import logger
 from dance_dataset_builder.audio.extractor import extract_wav, load_waveform
 from dance_dataset_builder.audio.features import (
     compute_beat_features,
+    compute_downbeat_features,
     compute_mel_spectrogram,
-    compute_onset_features,
+    detect_phrase_length,
 )
 from dance_dataset_builder.config.schema import PipelineConfig
 from dance_dataset_builder.domain.models import AudioFeatures, VideoMetadata
@@ -94,6 +95,14 @@ def process_video_audio(
     beat_feats = compute_beat_features(waveform, sr=sr, hop_length=hop)
     bpm: float = beat_feats["bpm"]  # type: ignore[assignment]
     beat_timestamps: list[float] = beat_feats["beat_timestamps"]  # type: ignore[assignment]
+    downbeat_feats = compute_downbeat_features(waveform, sr=sr)
+    downbeat_timestamps: list[float] = downbeat_feats["downbeat_timestamps"]
+    bars_per_phrase = detect_phrase_length(
+        downbeat_timestamps,
+        waveform,
+        sr=sr,
+        fallback_bars=config.segmentation.phrase_detection_fallback_bars,
+    )
 
     duration = float(len(waveform)) / sr
 
@@ -103,6 +112,8 @@ def process_video_audio(
         duration=duration,
         bpm=bpm,
         beat_timestamps=beat_timestamps,
+        downbeat_timestamps=downbeat_timestamps,
+        bars_per_phrase=bars_per_phrase,
         mel_path=str(mel_out),
     )
 

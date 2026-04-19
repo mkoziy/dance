@@ -8,7 +8,7 @@
 4. Run the full pipeline:
 
 ```bash
-dance-pipeline run-all --config configs/v1.yaml --video-root ./videos
+uv run dance-pipeline run-all --config configs/v1.yaml --video-root ./videos
 ```
 
 Outputs are written under the configured `output_root`.
@@ -18,7 +18,7 @@ Outputs are written under the configured `output_root`.
 Run a single stage via the orchestrator:
 
 ```bash
-dance-pipeline run-all --config configs/v1.yaml --video-root ./videos --stage 05
+uv run dance-pipeline run-all --config configs/v1.yaml --video-root ./videos --stage 05
 ```
 
 Supported stage identifiers:
@@ -52,11 +52,11 @@ If a checkpoint exists, the stage is skipped. Override that with `--force`.
 Examples:
 
 ```bash
-dance-pipeline run-all --config configs/v1.yaml --video-root ./videos --force
+uv run dance-pipeline run-all --config configs/v1.yaml --video-root ./videos --force
 ```
 
 ```bash
-dance-pipeline run-all --config configs/v1.yaml --video-root ./videos --stage 07 --force
+uv run dance-pipeline run-all --config configs/v1.yaml --video-root ./videos --stage 07 --force
 ```
 
 ## Inspect Failures
@@ -66,7 +66,8 @@ Common failure points:
 - stage 01: unreadable videos, missing audio tracks, FPS or duration outside
   configured limits
 - stage 03: pose extractor returns low-confidence or sparse detections
-- stage 05: alignment mismatch between audio and pose durations
+- stage 05: alignment mismatch between audio and pose durations, missing or weak
+  downbeat detection, or segments rejected by mel-energy / motion-activity gates
 - stage 08+: missing per-segment arrays or invalid metadata paths
 - stage 10: NaNs, empty arrays, broken paths, or shape mismatches
 
@@ -92,7 +93,8 @@ Minimum automated checks:
 
 ```bash
 uv run pytest tests/
-uv run pre-commit run --all-files
+uv run ruff check src tests
+uv run mypy src
 ```
 
 Recommended dataset checks:
@@ -115,6 +117,11 @@ Recommended manual checks:
 
 1. Run on a small real-world batch before scaling up.
 2. Visually inspect pose overlays or pose trajectories for a few segments.
-3. Verify tempo estimates on clips with known BPM.
-4. Load `dataset/metadata.jsonl` in the downstream training code and confirm
-   beat-level alignment assumptions hold.
+3. Listen to a few stage 05 segments and confirm boundaries land on musical
+   phrase starts rather than arbitrary beat windows.
+4. Verify obvious intro / silence segments are filtered out by the mel-energy
+   gate and static standing clips are filtered out by the motion-activity gate.
+5. Check `artifacts/05_segment_index.jsonl` for expected `bars_per_phrase`
+   values on known songs.
+6. Load `dataset/metadata.jsonl` in the downstream training code and confirm
+   beat-level alignment assumptions still hold inside each phrase-aligned segment.

@@ -2,15 +2,12 @@
 
 from __future__ import annotations
 
-import pytest
-
 from dance_dataset_builder.dataset.text_labels import (
     apply_text_labels,
     describe_cluster,
     describe_segment,
 )
 from dance_dataset_builder.domain.models import DatasetRecord
-
 
 # ---------------------------------------------------------------------------
 # Helpers
