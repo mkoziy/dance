@@ -18,10 +18,8 @@ of mel spectrogram windows and normalized pose sequences.
 ## Installation
 
 ```bash
-python -m venv .venv
-source .venv/bin/activate
-pip install -e ".[dev]"
-pre-commit install
+uv sync --extra dev
+uv run pre-commit install
 ```
 
 ## Configuration
@@ -146,8 +144,8 @@ preserved through segment beat/timing metadata.
 ## Development
 
 ```bash
-pytest tests/
-pre-commit run --all-files
+uv run pytest tests/
+uv run pre-commit run --all-files
 ```
 
 See `docs/developer.md` for module and schema details, and `docs/runbook.md`

@@ -91,8 +91,8 @@ after fixing the root cause.
 Minimum automated checks:
 
 ```bash
-pytest tests/
-pre-commit run --all-files
+uv run pytest tests/
+uv run pre-commit run --all-files
 ```
 
 Recommended dataset checks:

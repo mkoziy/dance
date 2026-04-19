@@ -245,8 +245,8 @@ centroids. They are descriptive metadata, not authoritative annotations.
 Routine verification commands:
 
 ```bash
-pytest tests/
-pre-commit run --all-files
+uv run pytest tests/
+uv run pre-commit run --all-files
 ```
 
 For targeted work, prefer the smallest relevant test module before the full
