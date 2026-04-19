@@ -162,17 +162,17 @@ across all joints → reject if below `min_motion_activity`.
 - Modify: `src/dance_dataset_builder/segmentation/filter.py`
 - Modify: `tests/segmentation/test_filter.py`
 
-- [ ] extend `filter_segment()` signature:
+- [x] extend `filter_segment()` signature:
   `mel_array: np.ndarray | None = None, sr: int = 22050, hop_length: int = 512`
-- [ ] add mel energy gate: compute mel frame indices from `segment.time_start/time_end` using
+- [x] add mel energy gate: compute mel frame indices from `segment.time_start/time_end` using
   `mel_frame = int(t * sr / hop_length)`, slice `mel_array`, take mean dB, reject if below
   `config.min_mel_energy_db`; skip gate if `mel_array is None`
-- [ ] add motion activity gate: from `pose_raw` slice, compute frame-to-frame L2 displacement
+- [x] add motion activity gate: from `pose_raw` slice, compute frame-to-frame L2 displacement
   averaged over all joints and all frames; reject if below `config.min_motion_activity`
-- [ ] write tests: segment with low mel energy is rejected
-- [ ] write tests: segment with high energy but static pose is rejected
-- [ ] write tests: `mel_array=None` skips energy gate (backward compat)
-- [ ] run `uv run pytest tests/segmentation/test_filter.py -q` — must pass
+- [x] write tests: segment with low mel energy is rejected
+- [x] write tests: segment with high energy but static pose is rejected
+- [x] write tests: `mel_array=None` skips energy gate (backward compat)
+- [x] run `uv run pytest tests/segmentation/test_filter.py -q` — must pass
 
 ### Task 8: Update stage_05 to use phrase segmenter and new filters
 

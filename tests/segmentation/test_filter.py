@@ -24,12 +24,18 @@ N_JOINTS = 33
 
 
 def make_config(
+    phrase_detection_fallback_bars: int = 4,
+    stride_phrases: int = 1,
+    min_mel_energy_db: float = -40.0,
+    min_motion_activity: float = 0.02,
     min_duration: float = 1.0,
     min_visible_joint_ratio: float = 0.7,
 ) -> SegmentationConfig:
     return SegmentationConfig(
-        beats_per_segment=8,
-        stride=8,
+        phrase_detection_fallback_bars=phrase_detection_fallback_bars,
+        stride_phrases=stride_phrases,
+        min_mel_energy_db=min_mel_energy_db,
+        min_motion_activity=min_motion_activity,
         min_duration=min_duration,
         min_visible_joint_ratio=min_visible_joint_ratio,
     )
@@ -102,6 +108,24 @@ def make_visible_pose(n_frames: int, n_joints: int = N_JOINTS) -> np.ndarray:
     """All frames have non-zero pose data (fully visible)."""
     rng = np.random.default_rng(0)
     return rng.standard_normal((n_frames, n_joints, 3)).astype(np.float32)
+
+
+def make_static_pose(n_frames: int, n_joints: int = N_JOINTS) -> np.ndarray:
+    """All frames are visible but identical, so activity is zero."""
+    frame = np.ones((1, n_joints, 3), dtype=np.float32)
+    return np.repeat(frame, n_frames, axis=0)
+
+
+def make_moving_pose(
+    n_frames: int,
+    n_joints: int = N_JOINTS,
+    step: float = 0.05,
+) -> np.ndarray:
+    """Visible pose with a controlled per-frame displacement."""
+    frame_offsets = np.arange(n_frames, dtype=np.float32).reshape(n_frames, 1, 1)
+    pose = np.ones((n_frames, n_joints, 3), dtype=np.float32)
+    pose[:, :, 0] += frame_offsets[:, :, 0] * step
+    return pose
 
 
 def make_dropout_pose(n_frames: int, n_joints: int = N_JOINTS, ratio: float = 0.0) -> np.ndarray:
@@ -234,6 +258,45 @@ class TestFilterVisibility:
         ps = make_pose_sequence()
         grid = build_alignment_grid_for_video(af, ps)
         assert filter_segment(seg, grid, pose, cfg) is False
+
+
+# ---------------------------------------------------------------------------
+# Mel energy and motion activity checks
+# ---------------------------------------------------------------------------
+
+
+class TestFilterEnergyAndMotion:
+    def test_rejects_when_mean_mel_energy_below_threshold(self):
+        cfg = make_config(min_mel_energy_db=-20.0, min_motion_activity=0.01)
+        seg = make_segment(time_start=0.0, time_end=4.0, frame_start=0, frame_end=120)
+        pose = make_moving_pose(120, step=0.05)
+        mel = np.full((200, 80), -60.0, dtype=np.float32)
+        af = make_audio_features()
+        ps = make_pose_sequence(n_frames=240)
+        grid = build_alignment_grid_for_video(af, ps)
+
+        assert filter_segment(seg, grid, pose, cfg, mel_array=mel, sr=SR, hop_length=HOP) is False
+
+    def test_rejects_when_pose_is_static_despite_high_mel_energy(self):
+        cfg = make_config(min_mel_energy_db=-40.0, min_motion_activity=0.02)
+        seg = make_segment(time_start=0.0, time_end=4.0, frame_start=0, frame_end=120)
+        pose = make_static_pose(120)
+        mel = np.full((200, 80), -10.0, dtype=np.float32)
+        af = make_audio_features()
+        ps = make_pose_sequence(n_frames=240)
+        grid = build_alignment_grid_for_video(af, ps)
+
+        assert filter_segment(seg, grid, pose, cfg, mel_array=mel, sr=SR, hop_length=HOP) is False
+
+    def test_mel_array_none_skips_energy_gate_for_backward_compat(self):
+        cfg = make_config(min_mel_energy_db=10.0, min_motion_activity=0.01)
+        seg = make_segment(time_start=0.0, time_end=4.0, frame_start=0, frame_end=120)
+        pose = make_moving_pose(120, step=0.05)
+        af = make_audio_features()
+        ps = make_pose_sequence(n_frames=240)
+        grid = build_alignment_grid_for_video(af, ps)
+
+        assert filter_segment(seg, grid, pose, cfg, mel_array=None, sr=SR, hop_length=HOP) is True
 
     def test_passes_at_threshold_when_just_above(self):
         # 71% visible frames should pass a 0.7 threshold
