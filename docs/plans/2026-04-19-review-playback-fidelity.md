@@ -112,12 +112,12 @@
 - Modify: `src/dance_dataset_builder/review/audio_clip.py`
 - Modify: `tests/review/test_audio_clip.py`
 
-- [ ] extend `AudioClip` in `src/dance_dataset_builder/review/models.py` with `context_path` and `duration`
-- [ ] implement segment WAV materialization in `src/dance_dataset_builder/review/audio_clip.py` using stdlib `wave` and write clips to `output/artifacts/review_audio/<segment_id>.wav`
-- [ ] preserve existing missing-parent-WAV failure behavior in `src/dance_dataset_builder/review/audio_clip.py`
-- [ ] write tests for new/changed functionality in `tests/review/test_audio_clip.py` covering successful clip generation and returned metadata
-- [ ] write tests for error/edge cases in `tests/review/test_audio_clip.py` covering missing parent audio or zero/invalid segment duration behavior
-- [ ] run tests - must pass before next task: `uv run pytest tests/review/test_audio_clip.py -v`
+- [x] extend `AudioClip` in `src/dance_dataset_builder/review/models.py` with `context_path` and `duration`
+- [x] implement segment WAV materialization in `src/dance_dataset_builder/review/audio_clip.py` using stdlib `wave` and write clips to `output/artifacts/review_audio/<segment_id>.wav`
+- [x] preserve existing missing-parent-WAV failure behavior in `src/dance_dataset_builder/review/audio_clip.py`
+- [x] write tests for new/changed functionality in `tests/review/test_audio_clip.py` covering successful clip generation and returned metadata
+- [x] write tests for error/edge cases in `tests/review/test_audio_clip.py` covering missing parent audio or zero/invalid segment duration behavior
+- [x] run tests - must pass before next task: `uv run pytest tests/review/test_audio_clip.py -v`
 
 ### Task 3: Attach explicit timing metadata to review assets and API payloads
 
