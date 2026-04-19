@@ -202,8 +202,8 @@ across all joints → reject if below `min_motion_activity`.
 - Modify: `docs/developer.md` (if segmentation section exists)
 - Move: this plan → `docs/plans/completed/`
 
-- [ ] update `docs/developer.md` segmentation section if it describes the old beat-window approach
-- [ ] move this plan to `docs/plans/completed/20260419-phrase-aligned-segmentation.md`
+- [x] update `docs/developer.md` segmentation section if it describes the old beat-window approach
+- [x] move this plan to `docs/plans/completed/20260419-phrase-aligned-segmentation.md`
 
 ## Post-Completion
 
