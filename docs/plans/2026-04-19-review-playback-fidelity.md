@@ -183,11 +183,11 @@
 **Files:**
 - Modify: none unless defects are found
 
-- [ ] verify all requirements from Overview are implemented
-- [ ] verify edge cases are handled
-- [ ] run full test suite: `uv run pytest tests/`
-- [ ] run e2e tests if project has them: none currently; instead run manual review-app smoke with `uv run dance-pipeline review --config configs/v1.yaml`
-- [ ] verify test coverage meets project standard for the modified review modules
+- [x] verify all requirements from Overview are implemented
+- [x] verify edge cases are handled
+- [x] run full test suite: `uv run pytest tests/`
+- [x] run e2e tests if project has them: none currently; instead run manual review-app smoke with `uv run dance-pipeline review --config configs/v1.yaml`
+- [x] verify test coverage meets project standard for the modified review modules
 
 ### Task 8: Update plan status and archive
 
