@@ -97,12 +97,12 @@ across all joints → reject if below `min_motion_activity`.
 - Modify: `src/dance_dataset_builder/domain/models.py`
 - Modify: `tests/domain/test_models.py`
 
-- [ ] add `downbeat_timestamps: list[float] = []` to `AudioFeatures`
-- [ ] add `bars_per_phrase: int = 4` to `AudioFeatures`
-- [ ] add `bars_per_phrase: int | None = None` to `Segment` (optional trace metadata)
-- [ ] verify existing `AudioFeatures` serialisation round-trips still work (new fields have defaults)
-- [ ] write tests: `AudioFeatures` with and without downbeat fields serialises/deserialises correctly
-- [ ] run `uv run pytest tests/domain/ -q` — must pass
+- [x] add `downbeat_timestamps: list[float] = []` to `AudioFeatures`
+- [x] add `bars_per_phrase: int = 4` to `AudioFeatures`
+- [x] add `bars_per_phrase: int | None = None` to `Segment` (optional trace metadata)
+- [x] verify existing `AudioFeatures` serialisation round-trips still work (new fields have defaults)
+- [x] write tests: `AudioFeatures` with and without downbeat fields serialises/deserialises correctly
+- [x] run `uv run pytest tests/domain/ -q` — must pass
 
 ### Task 4: Add downbeat detection and phrase length functions
 

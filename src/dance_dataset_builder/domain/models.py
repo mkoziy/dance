@@ -131,6 +131,12 @@ class AudioFeatures(_Base):
     beat_timestamps: list[float]
     """Timestamps (seconds) of detected beat positions."""
 
+    downbeat_timestamps: list[float] = []
+    """Timestamps (seconds) of downbeats (bar starts)."""
+
+    bars_per_phrase: int = 4
+    """Detected phrase length in bars for this song."""
+
     mel_path: str
     """Path to the saved mel spectrogram array (.npy), shape [frames, mel_bins]."""
 
@@ -192,6 +198,9 @@ class Segment(_Base):
 
     beat_timestamps: list[float]
     """Beat timestamps (seconds) within this segment."""
+
+    bars_per_phrase: int | None = None
+    """Phrase length in bars used to generate this segment, when available."""
 
     mel_path: str
     """Path to the mel spectrogram slice (.npy) for this segment,
