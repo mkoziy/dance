@@ -89,12 +89,16 @@ def process_video_segments(
     seg_cfg = config.segmentation
 
     # Generate raw segments
+    # Temporary bridge until Task 8 switches stage 05 to phrase-aligned segmentation.
+    beats_per_segment = 8
+    stride = max(1, beats_per_segment // seg_cfg.stride_phrases)
+
     raw_segments = segment_video(
         grid=grid,
         audio_features=af,
         video_id=video_id,
-        beats_per_segment=seg_cfg.beats_per_segment,
-        stride=seg_cfg.stride,
+        beats_per_segment=beats_per_segment,
+        stride=stride,
     )
 
     # Quality filter

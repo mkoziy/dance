@@ -79,17 +79,17 @@ across all joints → reject if below `min_motion_activity`.
 - Modify: `configs/v1.yaml`
 - Modify: `tests/config/test_loader.py`
 
-- [ ] in `SegmentationConfig`: remove `beats_per_segment` and `stride` fields and their validators
-- [ ] add `phrase_detection_fallback_bars: int = 4` with positive-int validator
-- [ ] add `stride_phrases: int = 1` with positive-int validator
-- [ ] add `min_mel_energy_db: float = -40.0` (no constraint — dB can be negative)
-- [ ] add `min_motion_activity: float = 0.02` with non-negative validator
-- [ ] update `configs/v1.yaml` segmentation section: remove old keys, add new ones
-- [ ] update `tests/pipelines/test_stage_05.py` fixtures to use new config fields (removes
+- [x] in `SegmentationConfig`: remove `beats_per_segment` and `stride` fields and their validators
+- [x] add `phrase_detection_fallback_bars: int = 4` with positive-int validator
+- [x] add `stride_phrases: int = 1` with positive-int validator
+- [x] add `min_mel_energy_db: float = -40.0` (no constraint — dB can be negative)
+- [x] add `min_motion_activity: float = 0.02` with non-negative validator
+- [x] update `configs/v1.yaml` segmentation section: remove old keys, add new ones
+- [x] update `tests/pipelines/test_stage_05.py` fixtures to use new config fields (removes
   forward-breakage — stage_05 tests use `SegmentationConfig`, so must be fixed here)
-- [ ] write tests: valid config loads correctly with new fields
-- [ ] write tests: invalid values (zero stride, negative fallback) raise ValidationError
-- [ ] run `uv run pytest tests/config/ tests/pipelines/test_stage_05.py -q` — must pass
+- [x] write tests: valid config loads correctly with new fields
+- [x] write tests: invalid values (zero stride, negative fallback) raise ValidationError
+- [x] run `uv run pytest tests/config/ tests/pipelines/test_stage_05.py -q` — must pass
 
 ### Task 3: Update AudioFeatures domain model
 

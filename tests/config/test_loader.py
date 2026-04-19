@@ -82,8 +82,10 @@ class TestDefaults:
 
     def test_segmentation_defaults(self) -> None:
         cfg = SegmentationConfig()
-        assert cfg.beats_per_segment == 8
-        assert cfg.stride == 8
+        assert cfg.phrase_detection_fallback_bars == 4
+        assert cfg.stride_phrases == 1
+        assert cfg.min_mel_energy_db == -40.0
+        assert cfg.min_motion_activity == 0.02
         assert cfg.min_visible_joint_ratio == 0.7
         assert cfg.alignment_tolerance == 0.1
 
@@ -121,6 +123,10 @@ class TestLoadConfig:
         assert cfg.audio.sample_rate == 22050
         assert cfg.beat_tracking.hop_length == 512
         assert cfg.beat_tracking.n_mel_bins == 128
+        assert cfg.segmentation.phrase_detection_fallback_bars == 4
+        assert cfg.segmentation.stride_phrases == 1
+        assert cfg.segmentation.min_mel_energy_db == -40.0
+        assert cfg.segmentation.min_motion_activity == 0.02
         assert cfg.segmentation.alignment_tolerance == 0.2
         assert cfg.clustering.n_clusters == 16
         assert cfg.reproducibility.random_seed == 42
@@ -163,6 +169,22 @@ class TestLoadConfig:
         cfg = load_config(path)
         assert cfg.reproducibility.component_versions["mediapipe"] == "0.10"
         assert cfg.reproducibility.deterministic is False
+
+    def test_load_segmentation_phrase_fields(self, tmp_path: Path) -> None:
+        data = {
+            "segmentation": {
+                "phrase_detection_fallback_bars": 8,
+                "stride_phrases": 2,
+                "min_mel_energy_db": -32.5,
+                "min_motion_activity": 0.15,
+            }
+        }
+        path = write_yaml(tmp_path, data)
+        cfg = load_config(path)
+        assert cfg.segmentation.phrase_detection_fallback_bars == 8
+        assert cfg.segmentation.stride_phrases == 2
+        assert cfg.segmentation.min_mel_energy_db == -32.5
+        assert cfg.segmentation.min_motion_activity == 0.15
 
 
 # ---------------------------------------------------------------------------
@@ -218,6 +240,18 @@ class TestValidation:
 
         with pytest.raises(ValidationError):
             SegmentationConfig(alignment_tolerance=0.0)
+
+    def test_segmentation_zero_stride_phrases(self) -> None:
+        from pydantic import ValidationError
+
+        with pytest.raises(ValidationError):
+            SegmentationConfig(stride_phrases=0)
+
+    def test_segmentation_negative_phrase_detection_fallback_bars(self) -> None:
+        from pydantic import ValidationError
+
+        with pytest.raises(ValidationError):
+            SegmentationConfig(phrase_detection_fallback_bars=-1)
 
     def test_clustering_bad_feature_source(self) -> None:
         from pydantic import ValidationError

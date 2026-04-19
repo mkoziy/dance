@@ -190,14 +190,12 @@ class TestRunStage05Basic:
 
 class TestRunStage05SegmentCount:
     def test_non_overlapping_produces_correct_count(self, tmp_path: Path):
-        # 120 BPM → 2 beats/s; 16 beats in 8s; 8 beats/seg, stride=8 → 2 segments
+        # Transitional config still yields 2 beat-window segments for 8 seconds of 120 BPM audio.
         af = make_audio_features(bpm=120.0, n_beats=16, duration=8.0)
         pose_path = tmp_path / "poses" / "raw" / "vid0001.npy"
         write_pose_array(pose_path, n_frames=240)
         ps = make_pose_sequence(raw_path=str(pose_path))
-        config = make_pipeline_config(
-            tmp_path, beats_per_segment=8, stride=8, min_visible_joint_ratio=0.0
-        )
+        config = make_pipeline_config(tmp_path, stride_phrases=1, min_visible_joint_ratio=0.0)
         result = run_stage_05(config, [af], [ps], tmp_path)
         assert len(result) == 2
 
@@ -207,13 +205,13 @@ class TestRunStage05SegmentCount:
         write_pose_array(pose_path, n_frames=240)
         ps = make_pose_sequence(raw_path=str(pose_path))
         config_no_overlap = make_pipeline_config(
-            tmp_path, beats_per_segment=8, stride=8, min_visible_joint_ratio=0.0
+            tmp_path, stride_phrases=1, min_visible_joint_ratio=0.0
         )
         result_no_overlap = run_stage_05(config_no_overlap, [af], [ps], tmp_path)
 
-        # Rerun with force=True and stride=4
+        # Rerun with force=True and a smaller transitional stride.
         config_sliding = make_pipeline_config(
-            tmp_path, beats_per_segment=8, stride=4, min_visible_joint_ratio=0.0
+            tmp_path, stride_phrases=2, min_visible_joint_ratio=0.0
         )
         result_sliding = run_stage_05(config_sliding, [af], [ps], tmp_path, force=True)
         assert len(result_sliding) > len(result_no_overlap)
@@ -223,9 +221,7 @@ class TestRunStage05SegmentCount:
         pose_path = tmp_path / "poses" / "raw" / "vid0001.npy"
         write_pose_array(pose_path, n_frames=240)
         ps = make_pose_sequence(raw_path=str(pose_path))
-        config = make_pipeline_config(
-            tmp_path, beats_per_segment=8, stride=8, min_visible_joint_ratio=0.0
-        )
+        config = make_pipeline_config(tmp_path, stride_phrases=1, min_visible_joint_ratio=0.0)
         result = run_stage_05(config, [af], [ps], tmp_path)
         starts = [seg.time_start for seg in result]
         assert starts == sorted(starts)
@@ -235,9 +231,7 @@ class TestRunStage05SegmentCount:
         pose_path = tmp_path / "poses" / "raw" / "vid0001.npy"
         write_pose_array(pose_path, n_frames=240)
         ps = make_pose_sequence(raw_path=str(pose_path))
-        config = make_pipeline_config(
-            tmp_path, beats_per_segment=8, stride=8, min_visible_joint_ratio=0.0
-        )
+        config = make_pipeline_config(tmp_path, stride_phrases=1, min_visible_joint_ratio=0.0)
         result = run_stage_05(config, [af], [ps], tmp_path)
         for seg in result:
             assert seg.time_end > seg.time_start
@@ -264,9 +258,7 @@ class TestRunStage05Outputs:
         pose_path = tmp_path / "poses" / "raw" / "vid0001.npy"
         write_pose_array(pose_path, n_frames=240)
         ps = make_pose_sequence(video_id="vid0001", raw_path=str(pose_path))
-        config = make_pipeline_config(
-            tmp_path, beats_per_segment=8, stride=8, min_visible_joint_ratio=0.0
-        )
+        config = make_pipeline_config(tmp_path, stride_phrases=1, min_visible_joint_ratio=0.0)
         result = run_stage_05(config, [af], [ps], tmp_path)
         vid_json = tmp_path / "segments" / "vid0001.json"
         records = json.loads(vid_json.read_bytes())
@@ -277,9 +269,7 @@ class TestRunStage05Outputs:
         pose_path = tmp_path / "poses" / "raw" / "vid0001.npy"
         write_pose_array(pose_path, n_frames=240)
         ps = make_pose_sequence(video_id="vid0001", raw_path=str(pose_path))
-        config = make_pipeline_config(
-            tmp_path, beats_per_segment=8, stride=8, min_visible_joint_ratio=0.0
-        )
+        config = make_pipeline_config(tmp_path, stride_phrases=1, min_visible_joint_ratio=0.0)
         result = run_stage_05(config, [af], [ps], tmp_path)
         index = _index_path(tmp_path)
         lines = [l for l in index.read_bytes().splitlines() if l.strip()]
@@ -290,9 +280,7 @@ class TestRunStage05Outputs:
         pose_path = tmp_path / "poses" / "raw" / "vid0001.npy"
         write_pose_array(pose_path, n_frames=240)
         ps = make_pose_sequence(video_id="vid0001", raw_path=str(pose_path))
-        config = make_pipeline_config(
-            tmp_path, beats_per_segment=8, stride=8, min_visible_joint_ratio=0.0
-        )
+        config = make_pipeline_config(tmp_path, stride_phrases=1, min_visible_joint_ratio=0.0)
         run_stage_05(config, [af], [ps], tmp_path)
         import orjson
 
@@ -313,9 +301,7 @@ class TestRunStage05Outputs:
             audio_index.append(af)
             pose_index.append(ps)
 
-        config = make_pipeline_config(
-            tmp_path, beats_per_segment=8, stride=8, min_visible_joint_ratio=0.0
-        )
+        config = make_pipeline_config(tmp_path, stride_phrases=1, min_visible_joint_ratio=0.0)
         result = run_stage_05(config, audio_index, pose_index, tmp_path)
         assert (tmp_path / "segments" / "vid0001.json").exists()
         assert (tmp_path / "segments" / "vid0002.json").exists()
