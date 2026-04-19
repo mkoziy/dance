@@ -255,6 +255,122 @@ class TestSaveSegmentArrays:
 
 
 # ---------------------------------------------------------------------------
+# save_segment_arrays — trajectory integration via pose_sequence
+# ---------------------------------------------------------------------------
+
+
+class TestSaveSegmentArraysTrajectoryIntegration:
+    def test_without_pose_sequence_no_trajectory_path(self, tmp_path: Path):
+        af = make_audio_features()
+        ps = make_pose_sequence()
+        grid = build_alignment_grid_for_video(af, ps)
+        seg = make_segment(frame_start=0, frame_end=60, beat_start=0, beat_end=8)
+        pose_raw, pose_norm, mel = make_full_video_arrays()
+
+        updated = save_segment_arrays(seg, grid, pose_raw, pose_norm, mel, tmp_path)
+
+        assert updated.trajectory_path is None
+
+    def test_with_pose_sequence_sets_trajectory_path(self, tmp_path: Path):
+        af = make_audio_features()
+        ps = make_pose_sequence()
+        grid = build_alignment_grid_for_video(af, ps)
+        seg = make_segment(frame_start=0, frame_end=60, beat_start=0, beat_end=8)
+        pose_raw, pose_norm, mel = make_full_video_arrays()
+
+        updated = save_segment_arrays(
+            seg, grid, pose_raw, pose_norm, mel, tmp_path, pose_sequence=ps
+        )
+
+        assert updated.trajectory_path is not None
+        assert Path(updated.trajectory_path).exists()
+
+    def test_trajectory_timestamps_aligned_to_segment_frame_range(self, tmp_path: Path):
+        af = make_audio_features()
+        ps = make_pose_sequence(fps=30.0, n_frames=240)
+        grid = build_alignment_grid_for_video(af, ps)
+        frame_start, frame_end = 60, 120
+        seg = make_segment(
+            frame_start=frame_start, frame_end=frame_end, beat_start=4, beat_end=8
+        )
+        pose_raw, pose_norm, mel = make_full_video_arrays()
+
+        updated = save_segment_arrays(
+            seg, grid, pose_raw, pose_norm, mel, tmp_path, pose_sequence=ps
+        )
+
+        traj = AbsoluteTrajectory.model_from_json_bytes(
+            Path(updated.trajectory_path).read_bytes()
+        )
+        expected_ts = ps.frame_timestamps[frame_start:frame_end]
+        assert traj.timestamps == pytest.approx(expected_ts, abs=1e-9)
+        assert len(traj.hip_midpoints_xyz) == frame_end - frame_start
+
+    def test_trajectory_hip_values_match_raw_pose_slice(self, tmp_path: Path):
+        af = make_audio_features()
+        ps = make_pose_sequence(fps=30.0, n_frames=240)
+        grid = build_alignment_grid_for_video(af, ps)
+        frame_start, frame_end = 30, 90
+        seg = make_segment(
+            frame_start=frame_start, frame_end=frame_end, beat_start=2, beat_end=6
+        )
+        rng = np.random.default_rng(42)
+        pose_raw = rng.standard_normal((240, N_JOINTS, 3)).astype(np.float32)
+        pose_norm = rng.standard_normal((240, N_JOINTS, 3)).astype(np.float32)
+        mel = rng.standard_normal((346, N_MEL_BINS)).astype(np.float32)
+
+        updated = save_segment_arrays(
+            seg, grid, pose_raw, pose_norm, mel, tmp_path, pose_sequence=ps
+        )
+
+        traj = AbsoluteTrajectory.model_from_json_bytes(
+            Path(updated.trajectory_path).read_bytes()
+        )
+        slice_ = pose_raw[frame_start:frame_end]
+        for i, pt in enumerate(traj.hip_midpoints_xyz):
+            expected = 0.5 * (slice_[i, 23, :] + slice_[i, 24, :])
+            assert pt == pytest.approx(expected.tolist(), abs=1e-5)
+
+    def test_dropout_frames_all_zeros_produce_zero_trajectory(self, tmp_path: Path):
+        af = make_audio_features()
+        ps = make_pose_sequence(fps=30.0, n_frames=240)
+        grid = build_alignment_grid_for_video(af, ps)
+        seg = make_segment(frame_start=0, frame_end=60, beat_start=0, beat_end=8)
+        # All-zero pose simulates detector dropout frames
+        pose_raw = np.zeros((240, N_JOINTS, 3), dtype=np.float32)
+        pose_norm = np.zeros((240, N_JOINTS, 3), dtype=np.float32)
+        mel = np.zeros((346, N_MEL_BINS), dtype=np.float32)
+
+        updated = save_segment_arrays(
+            seg, grid, pose_raw, pose_norm, mel, tmp_path, pose_sequence=ps
+        )
+
+        traj = AbsoluteTrajectory.model_from_json_bytes(
+            Path(updated.trajectory_path).read_bytes()
+        )
+        for pt in traj.hip_midpoints_xyz:
+            assert pt == pytest.approx([0.0, 0.0, 0.0], abs=1e-9)
+
+    def test_trajectory_length_matches_frame_range(self, tmp_path: Path):
+        af = make_audio_features()
+        ps = make_pose_sequence(fps=30.0, n_frames=240)
+        grid = build_alignment_grid_for_video(af, ps)
+        frame_start, frame_end = 10, 45
+        seg = make_segment(frame_start=frame_start, frame_end=frame_end, beat_start=1, beat_end=5)
+        pose_raw, pose_norm, mel = make_full_video_arrays()
+
+        updated = save_segment_arrays(
+            seg, grid, pose_raw, pose_norm, mel, tmp_path, pose_sequence=ps
+        )
+
+        traj = AbsoluteTrajectory.model_from_json_bytes(
+            Path(updated.trajectory_path).read_bytes()
+        )
+        assert len(traj.timestamps) == frame_end - frame_start
+        assert len(traj.hip_midpoints_xyz) == frame_end - frame_start
+
+
+# ---------------------------------------------------------------------------
 # extract_hip_trajectory — correctness and edge cases
 # ---------------------------------------------------------------------------
 

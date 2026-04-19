@@ -87,11 +87,11 @@
 - Modify: `src/dance_dataset_builder/domain/models.py`
 - Modify: `tests/dataset/test_assembler.py`
 
-- [ ] implement trajectory extraction from raw pose using per-frame hip midpoint world coordinates and aligned frame timestamps
-- [ ] store trajectory output in a stable per-segment artifact or inline metadata shape that the review API and training consumers can read directly
-- [ ] write tests for trajectory extraction against deterministic raw-pose fixtures (success cases)
-- [ ] write tests for error/edge cases such as timestamp length mismatch or missing raw pose data
-- [ ] run tests - must pass before next task
+- [x] implement trajectory extraction from raw pose using per-frame hip midpoint world coordinates and aligned frame timestamps
+- [x] store trajectory output in a stable per-segment artifact or inline metadata shape that the review API and training consumers can read directly
+- [x] write tests for trajectory extraction against deterministic raw-pose fixtures (success cases)
+- [x] write tests for error/edge cases such as timestamp length mismatch or missing raw pose data
+- [x] run tests - must pass before next task
 
 ### Task 3: Add raw-pose travel features alongside normalized-pose motion features
 

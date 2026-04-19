@@ -36,13 +36,19 @@ def save_segment_arrays(
     pose_norm: np.ndarray,
     mel: np.ndarray,
     output_root: Path,
+    *,
+    pose_sequence: PoseSequence | None = None,
 ) -> Segment:
-    """Slice and save per-segment pose and mel arrays.
+    """Slice and save per-segment pose, mel, and (optionally) trajectory arrays.
 
     Pose arrays are sliced using the frame indices already stored in the
     Segment (``frame_start`` / ``frame_end``).  The mel spectrogram is sliced
     using beat-level alignment via ``mel_frames_for_beats`` so no resampling
     is needed — each stream stays at its native frame rate.
+
+    When *pose_sequence* is supplied, per-frame timestamps are aligned to the
+    segment's frame range and an absolute trajectory artifact is also derived
+    and persisted under ``trajectories/``.
 
     Parameters
     ----------
@@ -60,13 +66,18 @@ def save_segment_arrays(
         Full-video mel spectrogram, shape ``[mel_frames, mel_bins]``.
     output_root:
         Pipeline output root; arrays are written under
-        ``poses/raw/``, ``poses/normalized/``, and ``features/audio/``.
+        ``poses/raw/``, ``poses/normalized/``, ``features/audio/``, and
+        optionally ``trajectories/``.
+    pose_sequence:
+        When provided, its ``frame_timestamps`` are sliced to the segment's
+        frame range and used to derive an absolute trajectory artifact.
 
     Returns
     -------
     Segment
-        A copy of *segment* with ``pose_raw_path``, ``pose_norm_path``, and
-        ``mel_path`` filled in.
+        A copy of *segment* with ``pose_raw_path``, ``pose_norm_path``,
+        ``mel_path``, and (when *pose_sequence* is given) ``trajectory_path``
+        filled in.
     """
     seg_id = segment.id
 
@@ -96,13 +107,21 @@ def save_segment_arrays(
     np.save(pose_norm_path, pose_norm_slice)
     np.save(mel_path, mel_slice_arr)
 
-    return segment.model_copy(
+    updated = segment.model_copy(
         update={
             "pose_raw_path": str(pose_raw_path),
             "pose_norm_path": str(pose_norm_path),
             "mel_path": str(mel_path),
         }
     )
+
+    if pose_sequence is not None:
+        frame_timestamps = pose_sequence.frame_timestamps[
+            segment.frame_start : segment.frame_end
+        ]
+        updated = save_segment_trajectory(updated, pose_raw_slice, frame_timestamps, output_root)
+
+    return updated
 
 
 def extract_hip_trajectory(
