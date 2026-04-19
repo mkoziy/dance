@@ -60,19 +60,19 @@ function formatClock(seconds) {
   return `${minutes}:${remainder.toFixed(3).padStart(6, "0")}`;
 }
 
-function projectLandmark(lm, canvas) {
+function projectLandmark(lm, canvas, dx = 0, dy = 0) {
   return {
-    x: canvas.width * 0.5 + lm[0] * 60,
-    y: canvas.height * 0.7 + lm[1] * 60,
+    x: canvas.width * 0.5 + (lm[0] + dx) * 60,
+    y: canvas.height * 0.7 + (lm[1] + dy) * 60,
   };
 }
 
-function drawPoseFrame(ctx, frame, canvas, alpha) {
+function drawPoseFrame(ctx, frame, canvas, alpha, dx = 0, dy = 0) {
   ctx.lineWidth = 2;
   for (const [a, b] of SKELETON_LINES) {
     if (!frame[a] || !frame[b]) continue;
-    const pa = projectLandmark(frame[a], canvas);
-    const pb = projectLandmark(frame[b], canvas);
+    const pa = projectLandmark(frame[a], canvas, dx, dy);
+    const pb = projectLandmark(frame[b], canvas, dx, dy);
     ctx.beginPath();
     ctx.moveTo(pa.x, pa.y);
     ctx.lineTo(pb.x, pb.y);
@@ -80,16 +80,29 @@ function drawPoseFrame(ctx, frame, canvas, alpha) {
     ctx.stroke();
   }
 
+  const applyDepth = state.viewMode === 'world_travel';
   for (const idx of BODY_LANDMARKS) {
     if (!frame[idx]) continue;
-    const point = projectLandmark(frame[idx], canvas);
+    const point = projectLandmark(frame[idx], canvas, dx, dy);
     const [r, g, b] = jointRgb(idx);
-    const radius = idx === 0 || [11, 12, 23, 24].includes(idx) ? 5 : 4;
+    const baseRadius = idx === 0 || [11, 12, 23, 24].includes(idx) ? 5 : 4;
+    const depthScale = applyDepth ? clamp(1.0 - frame[idx][2] * 0.3, 0.5, 1.5) : 1.0;
     ctx.beginPath();
-    ctx.arc(point.x, point.y, radius, 0, Math.PI * 2);
+    ctx.arc(point.x, point.y, baseRadius * depthScale, 0, Math.PI * 2);
     ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${alpha})`;
     ctx.fill();
   }
+}
+
+function getWorldOffset(frameIndex) {
+  const trajectory = state.detail?.assets?.trajectory;
+  if (state.viewMode !== 'world_travel' || !trajectory?.available || !trajectory.hip_midpoints_xyz) {
+    return { dx: 0, dy: 0 };
+  }
+  const origin = trajectory.hip_midpoints_xyz[0];
+  const idx = clamp(frameIndex, 0, trajectory.hip_midpoints_xyz.length - 1);
+  const current = trajectory.hip_midpoints_xyz[idx];
+  return { dx: current[0] - origin[0], dy: current[1] - origin[1] };
 }
 
 const state = {
@@ -97,6 +110,7 @@ const state = {
   index: -1,
   detail: null,
   videoIds: [],
+  viewMode: 'world_travel',
   playback: {
     currentTime: 0,
     duration: 0,
@@ -130,6 +144,8 @@ const durationLabel = document.querySelector("#duration-label");
 const playbackStatusLabel = document.querySelector("#playback-status-label");
 const videoSearchInput = document.querySelector("#video-search-input");
 const videoJumpSelect = document.querySelector("#video-jump-select");
+const viewModeToggle = document.querySelector("#view-mode-toggle");
+const viewModeLabel = document.querySelector("#view-mode-label");
 
 function withSuppressedAudioEvents(callback) {
   state.playback.suppressAudioEvents = true;
@@ -407,10 +423,27 @@ function renderPose() {
   for (let offset = TRAIL_LENGTH - 1; offset >= 1; offset -= 1) {
     const trailIndex = Math.max(currentIndex - offset, 0);
     const alpha = ((TRAIL_LENGTH - offset) / TRAIL_LENGTH) * 0.18;
-    drawPoseFrame(ctx, pose.frames[trailIndex], poseCanvas, alpha);
+    const { dx, dy } = getWorldOffset(trailIndex);
+    drawPoseFrame(ctx, pose.frames[trailIndex], poseCanvas, alpha, dx, dy);
   }
 
-  drawPoseFrame(ctx, pose.frames[currentIndex], poseCanvas, 1);
+  const { dx, dy } = getWorldOffset(currentIndex);
+  drawPoseFrame(ctx, pose.frames[currentIndex], poseCanvas, 1, dx, dy);
+}
+
+function updateViewModeUI() {
+  const trajectory = state.detail?.assets?.trajectory;
+  const trajectoryAvailable = trajectory?.available ?? false;
+  if (state.viewMode === 'world_travel' && !trajectoryAvailable) {
+    viewModeLabel.textContent = 'Body Centered (no trajectory)';
+    viewModeLabel.classList.add('view-mode-label--degraded');
+  } else if (state.viewMode === 'world_travel') {
+    viewModeLabel.textContent = 'World Travel';
+    viewModeLabel.classList.remove('view-mode-label--degraded');
+  } else {
+    viewModeLabel.textContent = 'Body Centered';
+    viewModeLabel.classList.remove('view-mode-label--degraded');
+  }
 }
 
 function renderCurrentTime() {
@@ -541,6 +574,7 @@ async function loadCurrentSegment() {
   state.detail = await response.json();
 
   renderMetadata(state.detail.record);
+  updateViewModeUI();
   initializePlayback(state.detail);
 }
 
@@ -589,6 +623,12 @@ videoSearchInput.addEventListener("keydown", (event) => {
 
 videoJumpSelect.addEventListener("change", () => {
   jumpToVideo(videoJumpSelect.value);
+});
+
+viewModeToggle.addEventListener("change", () => {
+  state.viewMode = viewModeToggle.checked ? 'world_travel' : 'body_centered';
+  updateViewModeUI();
+  renderCurrentTime();
 });
 
 timelineSlider.addEventListener("input", () => {

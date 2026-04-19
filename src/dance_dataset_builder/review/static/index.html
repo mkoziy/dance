@@ -111,7 +111,16 @@
           </div>
 
           <div class="panel">
-            <h2 class="panel-label">Pose</h2>
+            <div class="panel-header">
+              <h2 class="panel-label">Pose</h2>
+              <div class="view-mode-controls">
+                <label class="toggle-control toggle-control--small" for="view-mode-toggle">
+                  <input id="view-mode-toggle" type="checkbox" checked>
+                  <span>World Travel</span>
+                </label>
+                <span id="view-mode-label" class="view-mode-label">World Travel</span>
+              </div>
+            </div>
             <canvas id="pose-canvas" width="480" height="320"></canvas>
             <p id="pose-error" class="panel-error"></p>
           </div>

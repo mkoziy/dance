@@ -131,13 +131,13 @@
 - Modify: `src/dance_dataset_builder/review/static/app.css`
 - Modify: `src/dance_dataset_builder/review/static/index.html`
 
-- [ ] update playback/rendering state to support explicit `world travel view` and `body-centered view`
-- [ ] implement trajectory-aware pose projection so the stick figure visibly travels across the canvas in `x` and `y`
-- [ ] incorporate `z` into rendering through depth-sensitive projection/scale cues while keeping playback timing synchronized with the existing shared clock
-- [ ] add UI controls and labels that make the active view mode and any travel-data degradation explicit
-- [ ] write tests for new/changed frontend logic (success cases)
-- [ ] write tests for error/edge cases such as missing trajectory data and body-centered fallback mode
-- [ ] run tests - must pass before next task
+- [x] update playback/rendering state to support explicit `world travel view` and `body-centered view`
+- [x] implement trajectory-aware pose projection so the stick figure visibly travels across the canvas in `x` and `y`
+- [x] incorporate `z` into rendering through depth-sensitive projection/scale cues while keeping playback timing synchronized with the existing shared clock
+- [x] add UI controls and labels that make the active view mode and any travel-data degradation explicit
+- [x] write tests for new/changed frontend logic (success cases)
+- [x] write tests for error/edge cases such as missing trajectory data and body-centered fallback mode
+- [x] run tests - must pass before next task
 
 ### Task 6: Verify acceptance criteria
 - [ ] verify all requirements from Overview are implemented

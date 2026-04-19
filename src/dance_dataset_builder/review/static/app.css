@@ -191,6 +191,40 @@ body {
   margin-bottom: 12px;
 }
 
+.panel-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.panel-header .panel-label {
+  margin-bottom: 0;
+}
+
+.view-mode-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.view-mode-label {
+  font-size: 0.64rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.view-mode-label--degraded {
+  color: var(--warn);
+}
+
+.toggle-control--small {
+  min-height: 0;
+  font-size: 0.75rem;
+}
+
 .timeline-shell {
   display: grid;
   gap: 16px;

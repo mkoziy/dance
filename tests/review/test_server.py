@@ -149,6 +149,8 @@ def test_root_serves_review_app_shell(tmp_path: Path) -> None:
     assert 'id="step-backward-button"' in response.text
     assert 'id="step-forward-button"' in response.text
     assert 'id="context-audio-toggle"' in response.text
+    assert 'id="view-mode-toggle"' in response.text
+    assert 'id="view-mode-label"' in response.text
     assert 'id="current-time-label"' in response.text
     assert 'id="duration-label"' in response.text
     assert 'id="audio-player"' in response.text
