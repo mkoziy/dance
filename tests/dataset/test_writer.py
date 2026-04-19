@@ -10,7 +10,6 @@ import pytest
 from dance_dataset_builder.dataset.writer import write_jsonl
 from dance_dataset_builder.domain.models import DatasetRecord
 
-
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
@@ -67,7 +66,7 @@ class TestWriteJsonl:
         ]
         path = tmp_path / "out.jsonl"
         write_jsonl(records, path)
-        lines = [l for l in path.read_bytes().splitlines() if l.strip()]
+        lines = [line for line in path.read_bytes().splitlines() if line.strip()]
         assert len(lines) == 5
 
     def test_each_line_is_valid_json(self, tmp_path: Path):
@@ -84,7 +83,7 @@ class TestWriteJsonl:
         path = tmp_path / "out.jsonl"
         write_jsonl([original], path)
 
-        line = next(l for l in path.read_bytes().splitlines() if l.strip())
+        line = next(line for line in path.read_bytes().splitlines() if line.strip())
         loaded = DatasetRecord.model_validate(orjson.loads(line))
 
         assert loaded.segment_id == original.segment_id
@@ -107,7 +106,7 @@ class TestWriteJsonl:
                 loaded.append(DatasetRecord.model_validate(orjson.loads(line)))
 
         assert len(loaded) == 4
-        for orig, reloaded in zip(records, loaded):
+        for orig, reloaded in zip(records, loaded, strict=False):
             assert reloaded.segment_id == orig.segment_id
             assert reloaded.time_start == pytest.approx(orig.time_start)
 
@@ -117,7 +116,7 @@ class TestWriteJsonl:
         write_jsonl([make_record(segment_id=f"seg{i}") for i in range(3)], path)
         # Overwrite with 1 record
         write_jsonl([make_record(segment_id="only_one")], path)
-        lines = [l for l in path.read_bytes().splitlines() if l.strip()]
+        lines = [line for line in path.read_bytes().splitlines() if line.strip()]
         assert len(lines) == 1
         obj = orjson.loads(lines[0])
         assert obj["segment_id"] == "only_one"

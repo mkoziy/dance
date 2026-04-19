@@ -8,8 +8,8 @@ import pytest
 from dance_dataset_builder.domain.models import AudioFeatures, PoseSequence
 from dance_dataset_builder.segmentation.segmenter import (
     build_alignment_grid_for_video,
-    segment_video_by_phrases,
     segment_video,
+    segment_video_by_phrases,
 )
 from dance_dataset_builder.utils.alignment import AlignmentGrid
 

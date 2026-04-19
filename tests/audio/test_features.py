@@ -8,9 +8,9 @@ import pytest
 from dance_dataset_builder.audio.features import (
     compute_beat_features,
     compute_downbeat_features,
-    detect_phrase_length,
     compute_mel_spectrogram,
     compute_onset_features,
+    detect_phrase_length,
 )
 
 SR = 22050

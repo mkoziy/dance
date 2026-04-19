@@ -6,21 +6,19 @@ from pathlib import Path
 
 import numpy as np
 import orjson
-import pytest
 
 from dance_dataset_builder.config.schema import PipelineConfig
 from dance_dataset_builder.domain.models import (
     AudioFeatures,
     DatasetRecord,
     PoseSequence,
-    Segment,
 )
+from dance_dataset_builder.pipelines.stage_05_segment import run_stage_05
 from dance_dataset_builder.pipelines.stage_08_assemble import (
     _checkpoint_path,
     _metadata_path,
     run_stage_08,
 )
-from dance_dataset_builder.pipelines.stage_05_segment import run_stage_05
 
 SR = 22050
 HOP = 512
@@ -88,7 +86,12 @@ def write_mel_array(path: Path, duration: float = 8.0, hop: int = HOP, sr: int =
 
 def make_pipeline_config(output_root: Path) -> PipelineConfig:
     from dance_dataset_builder.config.schema import SegmentationConfig
-    seg = SegmentationConfig(beats_per_segment=8, stride=8, min_visible_joint_ratio=0.0)
+
+    seg = SegmentationConfig(
+        phrase_detection_fallback_bars=4,
+        stride_phrases=1,
+        min_visible_joint_ratio=0.0,
+    )
     return PipelineConfig(output_root=output_root, segmentation=seg)
 
 
@@ -247,7 +250,7 @@ class TestRunStage08Outputs:
         result = run_stage_08(config, segs, [af], [ps], tmp_path, force=True)
 
         meta = _metadata_path(tmp_path)
-        lines = [l for l in meta.read_bytes().splitlines() if l.strip()]
+        lines = [line for line in meta.read_bytes().splitlines() if line.strip()]
         assert len(lines) == len(result)
 
     def test_metadata_jsonl_records_valid(self, tmp_path: Path):
@@ -300,7 +303,7 @@ class TestRunStage08Outputs:
         segs = run_stage_05(config, [af], [ps], tmp_path)
         result = run_stage_08(config, segs, [af], [ps], tmp_path, force=True)
 
-        for rec, seg in zip(result, segs):
+        for rec, seg in zip(result, segs, strict=False):
             arr = np.load(rec.pose_raw_path)
             expected_frames = seg.frame_end - seg.frame_start
             assert arr.shape == (expected_frames, N_JOINTS, 3)
@@ -329,7 +332,7 @@ class TestRunStage08Outputs:
         segs = run_stage_05(config, audio_index, pose_index, tmp_path)
         result = run_stage_08(config, segs, audio_index, pose_index, tmp_path, force=True)
 
-        # 2 videos × 2 segments each = 4 records
-        assert len(result) == 4
+        # Phrase-aligned segmentation yields one kept segment per 8-second synthetic video.
+        assert len(result) == 2
         video_ids = {r.video_id for r in result}
         assert video_ids == {"vid0001", "vid0002"}

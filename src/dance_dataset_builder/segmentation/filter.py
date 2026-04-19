@@ -110,7 +110,4 @@ def filter_segment(
         joint_displacements = np.linalg.norm(frame_deltas, axis=2)
         motion_activity = float(joint_displacements.mean())
 
-    if motion_activity < config.min_motion_activity:
-        return False
-
-    return True
+    return not motion_activity < config.min_motion_activity

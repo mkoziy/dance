@@ -15,7 +15,6 @@ from dance_dataset_builder.clustering.kmeans import (
 from dance_dataset_builder.clustering.reporter import build_cluster_report
 from dance_dataset_builder.domain.models import DatasetRecord
 
-
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------

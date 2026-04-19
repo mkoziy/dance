@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import math
 from pathlib import Path
 
 import numpy as np
@@ -21,9 +20,7 @@ from dance_dataset_builder.domain.models import (
 )
 from dance_dataset_builder.segmentation.segmenter import (
     build_alignment_grid_for_video,
-    segment_video,
 )
-from dance_dataset_builder.utils.alignment import AlignmentGrid, mel_frames_for_beats
 
 SR = 22050
 HOP = 512
@@ -344,17 +341,17 @@ class TestAssembleRecord:
 
 
 def make_valid_record(**overrides) -> DatasetRecord:
-    base = dict(
-        segment_id="vid0001_seg0000",
-        video_id="vid0001",
-        time_start=0.0,
-        time_end=4.0,
-        bpm=120.0,
-        beat_timestamps=[0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5],
-        mel_path="features/audio/seg.npy",
-        pose_raw_path="poses/raw/seg.npy",
-        pose_norm_path="poses/normalized/seg.npy",
-    )
+    base = {
+        "segment_id": "vid0001_seg0000",
+        "video_id": "vid0001",
+        "time_start": 0.0,
+        "time_end": 4.0,
+        "bpm": 120.0,
+        "beat_timestamps": [0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5],
+        "mel_path": "features/audio/seg.npy",
+        "pose_raw_path": "poses/raw/seg.npy",
+        "pose_norm_path": "poses/normalized/seg.npy",
+    }
     base.update(overrides)
     return DatasetRecord(**base)
 

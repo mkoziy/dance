@@ -16,13 +16,11 @@ from __future__ import annotations
 import random
 from collections import Counter
 from pathlib import Path
-from typing import Any
 
 import numpy as np
 
 from dance_dataset_builder.config.schema import PipelineConfig
 from dance_dataset_builder.domain.models import DatasetRecord
-
 
 # ---------------------------------------------------------------------------
 # Internal helpers

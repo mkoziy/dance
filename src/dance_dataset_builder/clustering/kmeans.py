@@ -12,7 +12,6 @@ from sklearn.cluster import KMeans
 
 from dance_dataset_builder.domain.models import DatasetRecord
 
-
 # ---------------------------------------------------------------------------
 # Feature matrix builder
 # ---------------------------------------------------------------------------

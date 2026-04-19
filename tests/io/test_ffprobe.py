@@ -207,9 +207,10 @@ class TestExtractVideoMetadata:
         m.stdout = ""
         m.stderr = "error reading"
 
-        with patch("subprocess.run", return_value=m):
-            with pytest.raises(RuntimeError, match="ffprobe failed"):
-                extract_video_metadata(path)
+        with patch("subprocess.run", return_value=m), pytest.raises(
+            RuntimeError, match="ffprobe failed"
+        ):
+            extract_video_metadata(path)
 
     def test_invalid_json_raises_runtime_error(self, tmp_path: Path) -> None:
         path = tmp_path / "bad.mp4"
@@ -219,9 +220,10 @@ class TestExtractVideoMetadata:
         m.stdout = "not json"
         m.stderr = ""
 
-        with patch("subprocess.run", return_value=m):
-            with pytest.raises(RuntimeError, match="invalid JSON"):
-                extract_video_metadata(path)
+        with patch("subprocess.run", return_value=m), pytest.raises(
+            RuntimeError, match="invalid JSON"
+        ):
+            extract_video_metadata(path)
 
     def test_missing_file_raises(self, tmp_path: Path) -> None:
         with pytest.raises(FileNotFoundError):
@@ -231,9 +233,10 @@ class TestExtractVideoMetadata:
         path = tmp_path / "video.mp4"
         path.touch()
 
-        with patch("subprocess.run", side_effect=FileNotFoundError("ffprobe")):
-            with pytest.raises(RuntimeError, match="ffprobe not found"):
-                extract_video_metadata(path)
+        with patch(
+            "subprocess.run", side_effect=FileNotFoundError("ffprobe")
+        ), pytest.raises(RuntimeError, match="ffprobe not found"):
+            extract_video_metadata(path)
 
 
 # ---------------------------------------------------------------------------

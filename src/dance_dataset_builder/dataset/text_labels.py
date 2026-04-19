@@ -27,7 +27,6 @@ from typing import Any
 from dance_dataset_builder.dataset.writer import write_jsonl
 from dance_dataset_builder.domain.models import DatasetRecord
 
-
 # ---------------------------------------------------------------------------
 # Intensity thresholds (in normalised pose units per frame)
 # ---------------------------------------------------------------------------

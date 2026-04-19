@@ -20,9 +20,8 @@ from dance_dataset_builder.audio.extractor import extract_wav, load_waveform
 from dance_dataset_builder.audio.features import (
     compute_beat_features,
     compute_downbeat_features,
-    detect_phrase_length,
     compute_mel_spectrogram,
-    compute_onset_features,
+    detect_phrase_length,
 )
 from dance_dataset_builder.config.schema import PipelineConfig
 from dance_dataset_builder.domain.models import AudioFeatures, VideoMetadata

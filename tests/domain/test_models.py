@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-import pytest
 import orjson
+import pytest
 from pydantic import ValidationError
 
 from dance_dataset_builder.domain.models import (
@@ -16,7 +16,6 @@ from dance_dataset_builder.domain.models import (
     SegmentFeatures,
     VideoMetadata,
 )
-
 
 # ---------------------------------------------------------------------------
 # Helpers

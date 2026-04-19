@@ -361,7 +361,7 @@ class TestRunStage05Outputs:
         config = make_pipeline_config(tmp_path, stride_phrases=1, min_visible_joint_ratio=0.0)
         result = run_stage_05(config, [af], [ps], tmp_path)
         index = _index_path(tmp_path)
-        lines = [l for l in index.read_bytes().splitlines() if l.strip()]
+        lines = [line for line in index.read_bytes().splitlines() if line.strip()]
         assert len(lines) == len(result)
 
     def test_index_jsonl_records_are_valid_segments(self, tmp_path: Path):

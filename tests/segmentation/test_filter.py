@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import numpy as np
-import pytest
 
 from dance_dataset_builder.config.schema import SegmentationConfig
 from dance_dataset_builder.domain.models import AudioFeatures, PoseSequence, Segment

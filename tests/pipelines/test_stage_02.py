@@ -137,7 +137,7 @@ class TestRunStage02Checkpoints:
 
         index = _index_path(output_root)
         assert index.exists()
-        lines = [l.strip() for l in index.read_text().splitlines() if l.strip()]
+        lines = [line.strip() for line in index.read_text().splitlines() if line.strip()]
         assert len(lines) == 1
 
     def test_empty_manifest_produces_empty_index(self, tmp_path: Path) -> None:

@@ -196,7 +196,7 @@ def _bar_chroma_vectors(
     bar_boundaries = [*downbeat_timestamps, downbeat_timestamps[-1] + last_interval]
 
     bar_vectors: list[np.ndarray] = []
-    for start_time, end_time in zip(bar_boundaries, bar_boundaries[1:]):
+    for start_time, end_time in zip(bar_boundaries, bar_boundaries[1:], strict=False):
         start_frame = int(
             librosa.time_to_frames(max(start_time, 0.0), sr=sr, hop_length=512)
         )
