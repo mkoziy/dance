@@ -254,7 +254,8 @@ Routine verification commands:
 
 ```bash
 uv run pytest tests/
-uv run pre-commit run --all-files
+uv run ruff check src tests
+uv run mypy src
 ```
 
 For targeted work, prefer the smallest relevant test module before the full

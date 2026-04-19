@@ -297,6 +297,18 @@ class TestFilterEnergyAndMotion:
 
         assert filter_segment(seg, grid, pose, cfg, mel_array=None, sr=SR, hop_length=HOP) is True
 
+    def test_passes_when_high_percentile_mel_energy_exceeds_threshold(self):
+        cfg = make_config(min_mel_energy_db=-40.0, min_motion_activity=0.01)
+        seg = make_segment(time_start=0.0, time_end=4.0, frame_start=0, frame_end=120)
+        pose = make_moving_pose(120, step=0.05)
+        mel = np.full((200, 80), -80.0, dtype=np.float32)
+        mel[:, :8] = -20.0
+        af = make_audio_features()
+        ps = make_pose_sequence(n_frames=240)
+        grid = build_alignment_grid_for_video(af, ps)
+
+        assert filter_segment(seg, grid, pose, cfg, mel_array=mel, sr=SR, hop_length=HOP) is True
+
     def test_passes_at_threshold_when_just_above(self):
         # 71% visible frames should pass a 0.7 threshold
         cfg = make_config(min_visible_joint_ratio=0.7)

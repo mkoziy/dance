@@ -28,7 +28,8 @@ def filter_segment(
 
     - Duration (``time_end - time_start``) is below ``config.min_duration``.
     - Frame range is empty (``frame_start >= frame_end``).
-    - Mel-energy slice mean dB is below ``config.min_mel_energy_db``.
+    - Mel-energy slice 95th-percentile dB is below
+      ``config.min_mel_energy_db``.
     - Pose slice is empty after clamping to the video length.
     - Visible-frame ratio (frames where the detector fired) is below
       ``config.min_visible_joint_ratio``.
@@ -80,7 +81,10 @@ def filter_segment(
             return False
 
         mel_slice = mel_array[mel_start:mel_end]
-        if float(mel_slice.mean()) < config.min_mel_energy_db:
+        # Use a high percentile instead of the raw mean: librosa mel dB values
+        # are relative to the segment max, so averaging across all bins heavily
+        # penalizes sparse but clearly audible harmonic content.
+        if float(np.percentile(mel_slice, 95.0)) < config.min_mel_energy_db:
             return False
 
     # --- Bounds-clamp against actual pose array length ---
