@@ -140,11 +140,11 @@
 - [x] run tests - must pass before next task
 
 ### Task 6: Verify acceptance criteria
-- [ ] verify all requirements from Overview are implemented
-- [ ] verify edge cases are handled
-- [ ] run focused test suite: `uv run pytest tests/domain/test_models.py tests/dataset/test_assembler.py tests/features/test_motion.py tests/dataset/test_text_labels.py tests/review/test_assets.py tests/review/test_server.py`
-- [ ] run full test suite: `uv run pytest tests/`
-- [ ] verify test coverage meets project standard
+- [x] verify all requirements from Overview are implemented
+- [x] verify edge cases are handled
+- [x] run focused test suite: `uv run pytest tests/domain/test_models.py tests/dataset/test_assembler.py tests/features/test_motion.py tests/dataset/test_text_labels.py tests/review/test_assets.py tests/review/test_server.py`
+- [x] run full test suite: `uv run pytest tests/`
+- [x] verify test coverage meets project standard
 
 ### Task 7: [Final] Update documentation
 - [ ] update `README.md` if dataset/review contracts changed materially
