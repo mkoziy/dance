@@ -8,6 +8,7 @@ import pytest
 from dance_dataset_builder.domain.models import AudioFeatures, PoseSequence
 from dance_dataset_builder.segmentation.segmenter import (
     build_alignment_grid_for_video,
+    segment_video_by_phrases,
     segment_video,
 )
 from dance_dataset_builder.utils.alignment import AlignmentGrid
@@ -27,6 +28,8 @@ def make_audio_features(
     n_beats: int = 16,
     duration: float = 8.0,
     sample_rate: int = SR,
+    downbeat_timestamps: list[float] | None = None,
+    bars_per_phrase: int = 4,
 ) -> AudioFeatures:
     beat_interval = 60.0 / bpm
     beat_timestamps = [i * beat_interval for i in range(n_beats)]
@@ -36,6 +39,8 @@ def make_audio_features(
         duration=duration,
         bpm=bpm,
         beat_timestamps=beat_timestamps,
+        downbeat_timestamps=downbeat_timestamps or [],
+        bars_per_phrase=bars_per_phrase,
         mel_path="dummy.npy",
     )
 
@@ -232,3 +237,57 @@ class TestSegmentVideo:
         grid = build_alignment_grid_for_video(af, ps)
         segs = segment_video(grid, af, "vid0001", beats_per_segment=8, stride=8)
         assert segs[-1].beat_end == 16
+
+
+class TestSegmentVideoByPhrases:
+    def test_phrase_segments_start_on_downbeats(self):
+        af = make_audio_features(
+            bpm=120.0,
+            n_beats=32,
+            duration=16.0,
+            downbeat_timestamps=[0.0, 2.0, 4.0, 6.0, 8.0, 10.0, 12.0, 14.0, 16.0],
+            bars_per_phrase=4,
+        )
+        ps = make_pose_sequence(n_frames=480, fps=30.0, duration=16.0)
+        grid = build_alignment_grid_for_video(af, ps)
+
+        segs = segment_video_by_phrases(grid, af, "vid0001", stride_phrases=1)
+
+        assert [seg.time_start for seg in segs] == pytest.approx([0.0, 8.0])
+        assert [seg.beat_start for seg in segs] == [0, 16]
+        assert [seg.bars_per_phrase for seg in segs] == [4, 4]
+
+    def test_stride_phrases_two_produces_half_phrase_overlap(self):
+        af = make_audio_features(
+            bpm=120.0,
+            n_beats=32,
+            duration=16.0,
+            downbeat_timestamps=[0.0, 2.0, 4.0, 6.0, 8.0, 10.0, 12.0, 14.0, 16.0],
+            bars_per_phrase=4,
+        )
+        ps = make_pose_sequence(n_frames=480, fps=30.0, duration=16.0)
+        grid = build_alignment_grid_for_video(af, ps)
+
+        segs = segment_video_by_phrases(grid, af, "vid0001", stride_phrases=2)
+
+        assert [seg.time_start for seg in segs] == pytest.approx([0.0, 4.0, 8.0])
+        assert [seg.beat_start for seg in segs] == [0, 8, 16]
+        assert [seg.beat_end for seg in segs] == [16, 24, 32]
+
+    def test_empty_downbeats_falls_back_to_first_beat(self):
+        af = make_audio_features(
+            bpm=120.0,
+            n_beats=16,
+            duration=8.0,
+            downbeat_timestamps=[],
+            bars_per_phrase=4,
+        )
+        ps = make_pose_sequence(n_frames=240, fps=30.0, duration=8.0)
+        grid = build_alignment_grid_for_video(af, ps)
+
+        segs = segment_video_by_phrases(grid, af, "vid0001", stride_phrases=1)
+
+        assert len(segs) == 1
+        assert segs[0].beat_start == 0
+        assert segs[0].time_start == pytest.approx(0.0)
+        assert segs[0].time_end == pytest.approx(8.0)

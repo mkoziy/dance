@@ -145,16 +145,16 @@ across all joints → reject if below `min_motion_activity`.
 - Modify: `src/dance_dataset_builder/segmentation/segmenter.py`
 - Modify: `tests/segmentation/test_segmenter.py`
 
-- [ ] add `segment_video_by_phrases(grid, audio_features, video_id, stride_phrases) -> list[Segment]`
-- [ ] logic: group `downbeat_timestamps` into phrases of `bars_per_phrase` bars each; tile from
+- [x] add `segment_video_by_phrases(grid, audio_features, video_id, stride_phrases) -> list[Segment]`
+- [x] logic: group `downbeat_timestamps` into phrases of `bars_per_phrase` bars each; tile from
   first downbeat with `stride_phrases` phrase step; map phrase boundaries to beat indices via
   `AlignmentGrid`; populate `bars_per_phrase` on each `Segment`
-- [ ] handle edge case: `downbeat_timestamps` empty → fall back to first beat as start
-- [ ] keep old `segment_video()` intact (do not delete — tests reference it)
-- [ ] write tests: phrase-length=4 bars produces segments starting at downbeats
-- [ ] write tests: stride_phrases=2 produces 50% overlap
-- [ ] write tests: empty downbeats falls back to beat 0
-- [ ] run `uv run pytest tests/segmentation/test_segmenter.py -q` — must pass
+- [x] handle edge case: `downbeat_timestamps` empty → fall back to first beat as start
+- [x] keep old `segment_video()` intact (do not delete — tests reference it)
+- [x] write tests: phrase-length=4 bars produces segments starting at downbeats
+- [x] write tests: stride_phrases=2 produces 50% overlap
+- [x] write tests: empty downbeats falls back to beat 0
+- [x] run `uv run pytest tests/segmentation/test_segmenter.py -q` — must pass
 
 ### Task 7: Add energy and motion quality filters
 

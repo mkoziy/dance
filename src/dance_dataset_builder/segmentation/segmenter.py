@@ -16,6 +16,43 @@ from dance_dataset_builder.utils.alignment import (
 )
 
 
+def _build_segment(
+    *,
+    grid: AlignmentGrid,
+    audio_features: AudioFeatures,
+    video_id: str,
+    beat_start: int,
+    beat_end: int,
+    seg_index: int,
+    bars_per_phrase: int | None = None,
+) -> Segment:
+    t_start = float(grid.beat_timestamps[beat_start])
+    if beat_end < len(grid.beat_timestamps):
+        t_end = float(grid.beat_timestamps[beat_end])
+    else:
+        t_end = float(audio_features.duration)
+
+    frame_slice = frames_for_beats(grid, beat_start, beat_end)
+    seg_beat_timestamps = [float(ts) for ts in grid.beat_timestamps[beat_start:beat_end]]
+
+    return Segment(
+        id=f"{video_id}_seg{seg_index:04d}",
+        video_id=video_id,
+        beat_start=beat_start,
+        beat_end=beat_end,
+        time_start=t_start,
+        time_end=t_end,
+        frame_start=frame_slice.start,
+        frame_end=frame_slice.stop,
+        bpm=audio_features.bpm,
+        beat_timestamps=seg_beat_timestamps,
+        bars_per_phrase=bars_per_phrase,
+        mel_path="",
+        pose_raw_path="",
+        pose_norm_path="",
+    )
+
+
 def build_alignment_grid_for_video(
     audio_features: AudioFeatures,
     pose_sequence: PoseSequence,
@@ -85,39 +122,74 @@ def segment_video(
     beat_start = 0
     while beat_start + beats_per_segment <= n_beats:
         beat_end = beat_start + beats_per_segment
-
-        t_start = float(grid.beat_timestamps[beat_start])
-        # End time: next beat if within range, else end of audio
-        if beat_end < n_beats:
-            t_end = float(grid.beat_timestamps[beat_end])
-        else:
-            t_end = float(audio_features.duration)
-
-        frame_slice = frames_for_beats(grid, beat_start, beat_end)
-        frame_start = frame_slice.start
-        frame_end = frame_slice.stop
-
-        seg_beat_timestamps = [
-            float(ts) for ts in grid.beat_timestamps[beat_start:beat_end]
-        ]
-
-        seg = Segment(
-            id=f"{video_id}_seg{seg_index:04d}",
-            video_id=video_id,
-            beat_start=beat_start,
-            beat_end=beat_end,
-            time_start=t_start,
-            time_end=t_end,
-            frame_start=frame_start,
-            frame_end=frame_end,
-            bpm=audio_features.bpm,
-            beat_timestamps=seg_beat_timestamps,
-            mel_path="",
-            pose_raw_path="",
-            pose_norm_path="",
+        segments.append(
+            _build_segment(
+                grid=grid,
+                audio_features=audio_features,
+                video_id=video_id,
+                beat_start=beat_start,
+                beat_end=beat_end,
+                seg_index=seg_index,
+            )
         )
-        segments.append(seg)
         seg_index += 1
         beat_start += stride
 
     return segments
+
+
+def segment_video_by_phrases(
+    grid: AlignmentGrid,
+    audio_features: AudioFeatures,
+    video_id: str,
+    stride_phrases: int,
+) -> list[Segment]:
+    """Slice a video into phrase-aligned Segment records."""
+    n_beats = len(grid.beat_timestamps)
+    if n_beats == 0:
+        return []
+
+    bars_per_phrase = max(1, audio_features.bars_per_phrase)
+    segments: list[Segment] = []
+
+    if audio_features.downbeat_timestamps:
+        downbeats = np.asarray(audio_features.downbeat_timestamps, dtype=np.float64)
+        bar_step = max(1, bars_per_phrase // max(1, stride_phrases))
+        seg_index = 0
+
+        for downbeat_start in range(0, len(downbeats) - bars_per_phrase, bar_step):
+            t_start = float(downbeats[downbeat_start])
+            t_end = float(downbeats[downbeat_start + bars_per_phrase])
+            beat_start = int(np.searchsorted(grid.beat_timestamps, t_start, side="left"))
+            beat_end = int(np.searchsorted(grid.beat_timestamps, t_end, side="left"))
+            if beat_end <= beat_start:
+                continue
+            segments.append(
+                _build_segment(
+                    grid=grid,
+                    audio_features=audio_features,
+                    video_id=video_id,
+                    beat_start=beat_start,
+                    beat_end=beat_end,
+                    seg_index=seg_index,
+                    bars_per_phrase=bars_per_phrase,
+                )
+            )
+            seg_index += 1
+        return segments
+
+    beats_per_phrase = bars_per_phrase * 4
+    return [
+        _build_segment(
+            grid=grid,
+            audio_features=audio_features,
+            video_id=video_id,
+            beat_start=beat_start,
+            beat_end=beat_start + beats_per_phrase,
+            seg_index=seg_index,
+            bars_per_phrase=bars_per_phrase,
+        )
+        for seg_index, beat_start in enumerate(
+            range(0, n_beats - beats_per_phrase + 1, max(1, beats_per_phrase // max(1, stride_phrases)))
+        )
+    ]
