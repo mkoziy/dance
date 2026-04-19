@@ -65,12 +65,12 @@ across all joints → reject if below `min_motion_activity`.
 **Files:**
 - Modify: `pyproject.toml`
 
-- [ ] add madmom via git ref to `dependencies` (fixes Python 3.10 `collections.Callable` issue):
+- [x] add madmom via git ref to `dependencies` (fixes Python 3.10 `collections.Callable` issue):
   `"madmom @ git+https://github.com/CPJKU/madmom.git"`
-- [ ] pin `"numpy>=1.24,<2.0"` (madmom incompatible with numpy 2.x)
-- [ ] add `madmom` to mypy `[[tool.mypy.overrides]]` ignore list in `pyproject.toml`
-- [ ] run `uv sync` to verify resolution
-- [ ] run `uv run pytest tests/audio/ -q` — existing tests must still pass
+- [x] pin `"numpy>=1.24,<2.0"` (madmom incompatible with numpy 2.x)
+- [x] add `madmom` to mypy `[[tool.mypy.overrides]]` ignore list in `pyproject.toml`
+- [x] run `uv sync` to verify resolution
+- [x] run `uv run pytest tests/audio/ -q` — existing tests must still pass
 
 ### Task 2: Update SegmentationConfig
 
