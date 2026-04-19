@@ -195,11 +195,11 @@
 - Modify: `docs/plans/2026-04-19-review-playback-fidelity.md`
 - Create: `docs/plans/completed/` if missing
 
-- [ ] mark completed tasks and notes in `docs/plans/2026-04-19-review-playback-fidelity.md`
-- [ ] add any ➕ tasks or ⚠️ blockers discovered during implementation
-- [ ] update `CLAUDE.md` only if the implementation introduces a new durable workflow or rule
-- [ ] move this plan to `docs/plans/completed/`
-- [ ] run a final sanity check that the archived plan matches the shipped implementation
+- [x] mark completed tasks and notes in `docs/plans/2026-04-19-review-playback-fidelity.md`
+- [x] add any ➕ tasks or ⚠️ blockers discovered during implementation (none)
+- [x] update `CLAUDE.md` only if the implementation introduces a new durable workflow or rule (not needed)
+- [x] move this plan to `docs/plans/completed/`
+- [x] run a final sanity check that the archived plan matches the shipped implementation
 
 ## Post-Completion
 *Items requiring manual intervention or external systems - no checkboxes, informational only*
