@@ -156,13 +156,13 @@
 - Modify: `src/dance_dataset_builder/review/static/index.html`
 - Modify: `tests/review/test_server.py`
 
-- [ ] replace the free-running pose-frame state in `src/dance_dataset_builder/review/static/app.js` with one playback state object that owns `currentTime`, `duration`, `isPlaying`, `playbackRate`, and context-audio mode
-- [ ] update pose rendering in `src/dance_dataset_builder/review/static/app.js` to choose frames from segment time instead of incrementing one frame per `requestAnimationFrame`
-- [ ] update mel rendering in `src/dance_dataset_builder/review/static/app.js` to draw a synced playhead derived from segment time and mel timing metadata
-- [ ] update audio handling in `src/dance_dataset_builder/review/static/app.js` so the default source is the segment clip and the optional toggle swaps to parent-track context audio without changing the shared time model
-- [ ] write tests for new/changed functionality in `tests/review/test_server.py` by keeping the static shell contract aligned with the JS expectations
-- [ ] write tests for error/edge cases through a manual smoke checklist recorded in implementation notes if no headless frontend harness is added
-- [ ] run tests - must pass before next task: `uv run pytest tests/review/test_server.py -v`
+- [x] replace the free-running pose-frame state in `src/dance_dataset_builder/review/static/app.js` with one playback state object that owns `currentTime`, `duration`, `isPlaying`, `playbackRate`, and context-audio mode
+- [x] update pose rendering in `src/dance_dataset_builder/review/static/app.js` to choose frames from segment time instead of incrementing one frame per `requestAnimationFrame`
+- [x] update mel rendering in `src/dance_dataset_builder/review/static/app.js` to draw a synced playhead derived from segment time and mel timing metadata
+- [x] update audio handling in `src/dance_dataset_builder/review/static/app.js` so the default source is the segment clip and the optional toggle swaps to parent-track context audio without changing the shared time model
+- [x] write tests for new/changed functionality in `tests/review/test_server.py` by keeping the static shell contract aligned with the JS expectations
+- [x] write tests for error/edge cases through the existing Post-Completion manual smoke checklist because no headless frontend harness was added
+- [x] run tests - must pass before next task: `uv run pytest tests/review/test_server.py -v`
 
 ### Task 6: Document the playback contract
 

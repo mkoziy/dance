@@ -1,35 +1,35 @@
 // ── Pose skeleton ──────────────────────────────────────────
 const SKELETON_LINES = [
-  [0, 11], [0, 12],           // head to shoulders
-  [11, 12],                   // shoulders
-  [11, 13], [13, 15],         // left arm
-  [12, 14], [14, 16],         // right arm
-  [11, 23], [12, 24],         // torso sides
-  [23, 24],                   // hips
-  [23, 25], [25, 27],         // left leg
-  [24, 26], [26, 28],         // right leg
+  [0, 11], [0, 12],
+  [11, 12],
+  [11, 13], [13, 15],
+  [12, 14], [14, 16],
+  [11, 23], [12, 24],
+  [23, 24],
+  [23, 25], [25, 27],
+  [24, 26], [26, 28],
 ];
 
-// Landmark indices to render (skip dense face mesh)
 const BODY_LANDMARKS = [0, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28];
+const TRAIL_LENGTH = 6;
+const AUDIO_SEEK_TOLERANCE_SECONDS = 0.15;
 
-// [r, g, b] by landmark role
 function jointRgb(idx) {
-  if (idx === 0) return [122, 114, 104];        // head – muted
-  if ([11, 12, 23, 24].includes(idx)) return [217, 79, 48];   // core – accent coral
-  if ([13, 14, 15, 16].includes(idx)) return [58, 170, 133];  // arms – teal
-  return [155, 114, 207];                        // legs – purple
+  if (idx === 0) return [122, 114, 104];
+  if ([11, 12, 23, 24].includes(idx)) return [217, 79, 48];
+  if ([13, 14, 15, 16].includes(idx)) return [58, 170, 133];
+  return [155, 114, 207];
 }
 
-const TRAIL_LENGTH = 6;
-
-// ── Mel colormap ───────────────────────────────────────────
-// dark navy → teal → gold, viridis-like
-function lerp(a, b, t) { return Math.round(a + (b - a) * t); }
+function lerp(a, b, t) {
+  return Math.round(a + (b - a) * t);
+}
 
 function melColor(intensity) {
   const t = intensity / 255;
-  let r, g, b;
+  let r;
+  let g;
+  let b;
   if (t < 0.33) {
     const s = t / 0.33;
     r = lerp(13, 26, s);
@@ -49,129 +49,25 @@ function melColor(intensity) {
   return `rgb(${r},${g},${b})`;
 }
 
-// ── State ──────────────────────────────────────────────────
-const state = {
-  items: [],
-  index: -1,
-  detail: null,
-  animationFrame: null,
-  poseFrameIndex: 0,
-  poseTrail: [],
-};
-
-const queueCount       = document.querySelector("#queue-count");
-const currentPosition  = document.querySelector("#current-position");
-const audioPlayer      = document.querySelector("#audio-player");
-const metadataList     = document.querySelector("#metadata-list");
-const poseCanvas       = document.querySelector("#pose-canvas");
-const melCanvas        = document.querySelector("#mel-canvas");
-const poseError        = document.querySelector("#pose-error");
-const melError         = document.querySelector("#mel-error");
-
-// ── Data fetching ──────────────────────────────────────────
-async function fetchQueue() {
-  const response = await fetch("/api/segments");
-  const payload = await response.json();
-  state.items = payload.items;
-  state.index = payload.items.length > 0 ? 0 : -1;
-  queueCount.textContent = `${payload.total} segments`;
-  await loadCurrentSegment();
+function clamp(value, min, max) {
+  return Math.min(Math.max(value, min), max);
 }
 
-async function loadCurrentSegment() {
-  cancelAnimationFrame(state.animationFrame);
-  state.poseFrameIndex = 0;
-  state.poseTrail = [];
-
-  if (state.index < 0 || state.index >= state.items.length) {
-    currentPosition.textContent = "—";
-    metadataList.innerHTML = "";
-    poseError.textContent = "";
-    melError.textContent = "";
-    return;
-  }
-
-  const selected = state.items[state.index];
-  currentPosition.textContent = `${state.index + 1} / ${state.items.length}`;
-
-  const response = await fetch(`/api/segments/${selected.record.segment_id}`);
-  state.detail = await response.json();
-
-  renderMetadata(state.detail.record);
-  renderAudio(state.detail.audio);
-  renderMel(state.detail.assets.mel);
-  renderPose(state.detail.assets.pose);
+function formatClock(seconds) {
+  const safe = Math.max(0, seconds || 0);
+  const minutes = Math.floor(safe / 60);
+  const remainder = safe - minutes * 60;
+  return `${minutes}:${remainder.toFixed(3).padStart(6, "0")}`;
 }
 
-// ── Rendering ──────────────────────────────────────────────
-function renderMetadata(record) {
-  const fields = {
-    segment_id: record.segment_id,
-    video_id:   record.video_id,
-    split:      record.split || "unassigned",
-    cluster_id: record.cluster_id ?? "unassigned",
-    bpm:        record.bpm,
-    time_start: record.time_start,
-    time_end:   record.time_end,
-  };
-
-  metadataList.innerHTML = "";
-  for (const [key, value] of Object.entries(fields)) {
-    const dt = document.createElement("dt");
-    dt.textContent = key;
-    const dd = document.createElement("dd");
-    dd.textContent = String(value);
-    metadataList.append(dt, dd);
-  }
-}
-
-function renderAudio(audio) {
-  audioPlayer.src = audio.url;
-  audioPlayer.currentTime = 0;
-  const duration = audio.time_end - audio.time_start;
-  audioPlayer.onloadedmetadata = () => {
-    audioPlayer.currentTime = audio.time_start;
-  };
-  audioPlayer.ontimeupdate = () => {
-    if (audioPlayer.currentTime >= audio.time_end || audioPlayer.currentTime >= audio.time_start + duration) {
-      audioPlayer.pause();
-    }
-  };
-}
-
-function renderMel(mel) {
-  const ctx = melCanvas.getContext("2d");
-  ctx.clearRect(0, 0, melCanvas.width, melCanvas.height);
-  melError.textContent = mel.error || "";
-  if (mel.error || !mel.values) return;
-
-  const rows = mel.values.length;
-  const cols = mel.values[0]?.length || 0;
-  const cellWidth  = melCanvas.width  / Math.max(cols, 1);
-  const cellHeight = melCanvas.height / Math.max(rows, 1);
-
-  const flattened = mel.values.flat();
-  const max = Math.max(...flattened, 1);
-
-  mel.values.forEach((row, y) => {
-    row.forEach((value, x) => {
-      const intensity = Math.max(0, Math.min(255, Math.round((value / max) * 255)));
-      ctx.fillStyle = melColor(intensity);
-      ctx.fillRect(x * cellWidth, y * cellHeight, Math.ceil(cellWidth), Math.ceil(cellHeight));
-    });
-  });
-}
-
-// ── Pose rendering ─────────────────────────────────────────
 function projectLandmark(lm, canvas) {
   return {
-    x: canvas.width  * 0.5 + lm[0] * 60,
+    x: canvas.width * 0.5 + lm[0] * 60,
     y: canvas.height * 0.7 + lm[1] * 60,
   };
 }
 
 function drawPoseFrame(ctx, frame, canvas, alpha) {
-  // Skeleton lines
   ctx.lineWidth = 2;
   for (const [a, b] of SKELETON_LINES) {
     if (!frame[a] || !frame[b]) continue;
@@ -184,54 +80,403 @@ function drawPoseFrame(ctx, frame, canvas, alpha) {
     ctx.stroke();
   }
 
-  // Joints
   for (const idx of BODY_LANDMARKS) {
     if (!frame[idx]) continue;
-    const p = projectLandmark(frame[idx], canvas);
+    const point = projectLandmark(frame[idx], canvas);
     const [r, g, b] = jointRgb(idx);
-    const radius = (idx === 0 || [11, 12, 23, 24].includes(idx)) ? 5 : 4;
+    const radius = idx === 0 || [11, 12, 23, 24].includes(idx) ? 5 : 4;
     ctx.beginPath();
-    ctx.arc(p.x, p.y, radius, 0, Math.PI * 2);
+    ctx.arc(point.x, point.y, radius, 0, Math.PI * 2);
     ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${alpha})`;
     ctx.fill();
   }
 }
 
-function renderPose(pose) {
-  const ctx = poseCanvas.getContext("2d");
-  ctx.clearRect(0, 0, poseCanvas.width, poseCanvas.height);
-  poseError.textContent = pose.error || "";
-  if (pose.error || !pose.frames || pose.frames.length === 0) return;
+const state = {
+  items: [],
+  index: -1,
+  detail: null,
+  playback: {
+    currentTime: 0,
+    duration: 0,
+    isPlaying: false,
+    playbackRate: 1,
+    useContextAudio: false,
+    animationFrame: null,
+    startedAtMs: 0,
+    startedTime: 0,
+    suppressAudioEvents: false,
+    pendingAudioPlay: false,
+  },
+};
 
-  const drawFrame = () => {
-    const frame = pose.frames[state.poseFrameIndex];
+const queueCount = document.querySelector("#queue-count");
+const currentPosition = document.querySelector("#current-position");
+const metadataList = document.querySelector("#metadata-list");
+const audioPlayer = document.querySelector("#audio-player");
+const poseCanvas = document.querySelector("#pose-canvas");
+const melCanvas = document.querySelector("#mel-canvas");
+const poseError = document.querySelector("#pose-error");
+const melError = document.querySelector("#mel-error");
+const playPauseButton = document.querySelector("#play-pause-button");
+const stepBackwardButton = document.querySelector("#step-backward-button");
+const stepForwardButton = document.querySelector("#step-forward-button");
+const playbackRateSelect = document.querySelector("#playback-rate-select");
+const contextAudioToggle = document.querySelector("#context-audio-toggle");
+const timelineSlider = document.querySelector("#timeline-slider");
+const currentTimeLabel = document.querySelector("#current-time-label");
+const durationLabel = document.querySelector("#duration-label");
+const playbackStatusLabel = document.querySelector("#playback-status-label");
 
-    // Update trail buffer
-    state.poseTrail.unshift(frame);
-    if (state.poseTrail.length > TRAIL_LENGTH) state.poseTrail.pop();
-
-    // Clear
-    ctx.clearRect(0, 0, poseCanvas.width, poseCanvas.height);
-    ctx.fillStyle = "#ede9e0";
-    ctx.fillRect(0, 0, poseCanvas.width, poseCanvas.height);
-
-    // Draw trail (oldest first, lowest alpha)
-    for (let t = state.poseTrail.length - 1; t >= 1; t--) {
-      const alpha = ((TRAIL_LENGTH - t) / TRAIL_LENGTH) * 0.18;
-      drawPoseFrame(ctx, state.poseTrail[t], poseCanvas, alpha);
-    }
-
-    // Draw current frame at full opacity
-    drawPoseFrame(ctx, frame, poseCanvas, 1.0);
-
-    state.poseFrameIndex = (state.poseFrameIndex + 1) % pose.frames.length;
-    state.animationFrame = requestAnimationFrame(drawFrame);
-  };
-
-  drawFrame();
+function withSuppressedAudioEvents(callback) {
+  state.playback.suppressAudioEvents = true;
+  try {
+    callback();
+  } finally {
+    state.playback.suppressAudioEvents = false;
+  }
 }
 
-// ── Navigation ─────────────────────────────────────────────
+function cancelPlaybackLoop() {
+  if (state.playback.animationFrame !== null) {
+    cancelAnimationFrame(state.playback.animationFrame);
+    state.playback.animationFrame = null;
+  }
+}
+
+function getSegmentDuration() {
+  return Math.max(0, state.playback.duration || 0);
+}
+
+function getActiveAudioSource() {
+  if (!state.detail) return "";
+  return state.playback.useContextAudio ? state.detail.audio.context_url : state.detail.audio.clip_url;
+}
+
+function getAudioElementTime(segmentTime) {
+  if (!state.detail) return 0;
+  if (state.playback.useContextAudio) {
+    return state.detail.audio.time_start + segmentTime;
+  }
+  return segmentTime;
+}
+
+function getSegmentTimeFromAudio(audioTime) {
+  if (!state.detail) return 0;
+  if (state.playback.useContextAudio) {
+    return audioTime - state.detail.audio.time_start;
+  }
+  return audioTime;
+}
+
+function syncAudioTime({ force = false } = {}) {
+  if (!audioPlayer.src) return;
+  const targetTime = getAudioElementTime(state.playback.currentTime);
+  if (!Number.isFinite(targetTime)) return;
+
+  if (audioPlayer.readyState < 1) {
+    audioPlayer.dataset.pendingTime = String(targetTime);
+    return;
+  }
+
+  if (force || Math.abs(audioPlayer.currentTime - targetTime) > AUDIO_SEEK_TOLERANCE_SECONDS) {
+    withSuppressedAudioEvents(() => {
+      audioPlayer.currentTime = targetTime;
+    });
+  }
+}
+
+function syncAudioPlaybackState() {
+  audioPlayer.playbackRate = state.playback.playbackRate;
+  syncAudioTime({ force: true });
+
+  if (state.playback.isPlaying) {
+    state.playback.pendingAudioPlay = true;
+    const promise = audioPlayer.play();
+    if (promise && typeof promise.catch === "function") {
+      promise.catch(() => {
+        state.playback.pendingAudioPlay = false;
+      });
+    }
+  } else {
+    state.playback.pendingAudioPlay = false;
+    withSuppressedAudioEvents(() => {
+      audioPlayer.pause();
+    });
+  }
+}
+
+function refreshAudioSource() {
+  const nextSource = getActiveAudioSource();
+  if (!nextSource) {
+    withSuppressedAudioEvents(() => {
+      audioPlayer.pause();
+      audioPlayer.removeAttribute("src");
+      audioPlayer.load();
+    });
+    return;
+  }
+
+  if (audioPlayer.getAttribute("src") !== nextSource) {
+    withSuppressedAudioEvents(() => {
+      audioPlayer.pause();
+      audioPlayer.src = nextSource;
+      audioPlayer.load();
+    });
+  }
+
+  syncAudioPlaybackState();
+}
+
+function getPoseFrameStepSeconds() {
+  const pose = state.detail?.assets?.pose;
+  if (pose?.fps && pose.fps > 0) return 1 / pose.fps;
+  const frames = pose?.frames?.length || 0;
+  if (frames > 0 && getSegmentDuration() > 0) {
+    return getSegmentDuration() / frames;
+  }
+  return 1 / 30;
+}
+
+function updatePlaybackLabels() {
+  const duration = getSegmentDuration();
+  currentTimeLabel.textContent = formatClock(state.playback.currentTime);
+  durationLabel.textContent = formatClock(duration);
+  timelineSlider.max = String(duration || 1);
+  timelineSlider.value = String(duration > 0 ? state.playback.currentTime : 0);
+  playPauseButton.textContent = state.playback.isPlaying ? "Pause" : "Play";
+
+  if (!state.detail) {
+    playbackStatusLabel.textContent = "Idle";
+  } else if (state.playback.isPlaying) {
+    playbackStatusLabel.textContent = state.playback.useContextAudio ? "Playing Context" : "Playing Clip";
+  } else if (state.playback.currentTime >= duration && duration > 0) {
+    playbackStatusLabel.textContent = "Complete";
+  } else {
+    playbackStatusLabel.textContent = state.playback.useContextAudio ? "Paused Context" : "Paused Clip";
+  }
+}
+
+function renderMetadata(record) {
+  const fields = {
+    segment_id: record.segment_id,
+    video_id: record.video_id,
+    split: record.split || "unassigned",
+    cluster_id: record.cluster_id ?? "unassigned",
+    bpm: record.bpm,
+    time_start: record.time_start,
+    time_end: record.time_end,
+  };
+
+  metadataList.innerHTML = "";
+  for (const [key, value] of Object.entries(fields)) {
+    const dt = document.createElement("dt");
+    dt.textContent = key;
+    const dd = document.createElement("dd");
+    dd.textContent = String(value);
+    metadataList.append(dt, dd);
+  }
+}
+
+function renderMel() {
+  const mel = state.detail?.assets?.mel;
+  const ctx = melCanvas.getContext("2d");
+  ctx.clearRect(0, 0, melCanvas.width, melCanvas.height);
+  melError.textContent = mel?.error || "";
+  if (!mel || mel.error || !mel.values) return;
+
+  const rows = mel.values.length;
+  const cols = mel.values[0]?.length || 0;
+  const cellWidth = melCanvas.width / Math.max(cols, 1);
+  const cellHeight = melCanvas.height / Math.max(rows, 1);
+  const flattened = mel.values.flat();
+  const max = Math.max(...flattened, 1);
+
+  mel.values.forEach((row, y) => {
+    row.forEach((value, x) => {
+      const intensity = Math.max(0, Math.min(255, Math.round((value / max) * 255)));
+      ctx.fillStyle = melColor(intensity);
+      ctx.fillRect(x * cellWidth, y * cellHeight, Math.ceil(cellWidth), Math.ceil(cellHeight));
+    });
+  });
+
+  const timelineDuration = Math.max(
+    getSegmentDuration(),
+    (mel.seconds_per_column || 0) * cols,
+    1,
+  );
+  const playheadX = clamp((state.playback.currentTime / timelineDuration) * melCanvas.width, 0, melCanvas.width);
+  ctx.beginPath();
+  ctx.moveTo(playheadX, 0);
+  ctx.lineTo(playheadX, melCanvas.height);
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = "rgba(217, 79, 48, 0.95)";
+  ctx.stroke();
+}
+
+function getPoseFrameIndex(pose) {
+  const frames = pose.frames || [];
+  if (frames.length === 0) return 0;
+
+  if (pose.fps && pose.fps > 0) {
+    return clamp(Math.floor(state.playback.currentTime * pose.fps), 0, frames.length - 1);
+  }
+
+  if (pose.duration && pose.duration > 0) {
+    const progress = clamp(state.playback.currentTime / pose.duration, 0, 1);
+    return clamp(Math.floor(progress * frames.length), 0, frames.length - 1);
+  }
+
+  return 0;
+}
+
+function renderPose() {
+  const pose = state.detail?.assets?.pose;
+  const ctx = poseCanvas.getContext("2d");
+  ctx.clearRect(0, 0, poseCanvas.width, poseCanvas.height);
+  ctx.fillStyle = "#ede9e0";
+  ctx.fillRect(0, 0, poseCanvas.width, poseCanvas.height);
+  poseError.textContent = pose?.error || "";
+  if (!pose || pose.error || !pose.frames || pose.frames.length === 0) return;
+
+  const currentIndex = getPoseFrameIndex(pose);
+  for (let offset = TRAIL_LENGTH - 1; offset >= 1; offset -= 1) {
+    const trailIndex = Math.max(currentIndex - offset, 0);
+    const alpha = ((TRAIL_LENGTH - offset) / TRAIL_LENGTH) * 0.18;
+    drawPoseFrame(ctx, pose.frames[trailIndex], poseCanvas, alpha);
+  }
+
+  drawPoseFrame(ctx, pose.frames[currentIndex], poseCanvas, 1);
+}
+
+function renderCurrentTime() {
+  updatePlaybackLabels();
+  renderPose();
+  renderMel();
+}
+
+function setCurrentTime(nextTime, { syncAudio = true } = {}) {
+  state.playback.currentTime = clamp(nextTime, 0, getSegmentDuration());
+  renderCurrentTime();
+  if (syncAudio) syncAudioTime();
+}
+
+function resetPlaybackAnchor(now = performance.now()) {
+  state.playback.startedAtMs = now;
+  state.playback.startedTime = state.playback.currentTime;
+}
+
+function pausePlayback({ fromAudioEvent = false } = {}) {
+  if (state.playback.isPlaying) {
+    const elapsedSeconds =
+      ((performance.now() - state.playback.startedAtMs) / 1000) * state.playback.playbackRate;
+    state.playback.currentTime = clamp(state.playback.startedTime + elapsedSeconds, 0, getSegmentDuration());
+  }
+
+  state.playback.isPlaying = false;
+  cancelPlaybackLoop();
+  renderCurrentTime();
+
+  if (!fromAudioEvent) {
+    withSuppressedAudioEvents(() => {
+      audioPlayer.pause();
+    });
+  }
+}
+
+function playbackTick(now) {
+  if (!state.playback.isPlaying) return;
+
+  const elapsedSeconds = ((now - state.playback.startedAtMs) / 1000) * state.playback.playbackRate;
+  const nextTime = state.playback.startedTime + elapsedSeconds;
+  if (nextTime >= getSegmentDuration()) {
+    setCurrentTime(getSegmentDuration(), { syncAudio: true });
+    pausePlayback();
+    return;
+  }
+
+  setCurrentTime(nextTime, { syncAudio: true });
+  state.playback.animationFrame = requestAnimationFrame(playbackTick);
+}
+
+function startPlayback({ fromAudioEvent = false } = {}) {
+  if (!state.detail || getSegmentDuration() <= 0) return;
+  if (state.playback.currentTime >= getSegmentDuration()) {
+    state.playback.currentTime = 0;
+  }
+
+  state.playback.isPlaying = true;
+  resetPlaybackAnchor();
+  renderCurrentTime();
+
+  if (!fromAudioEvent) {
+    syncAudioPlaybackState();
+  }
+
+  cancelPlaybackLoop();
+  state.playback.animationFrame = requestAnimationFrame(playbackTick);
+}
+
+function togglePlayback() {
+  if (state.playback.isPlaying) {
+    pausePlayback();
+    return;
+  }
+  startPlayback();
+}
+
+function stepPlayback(direction) {
+  pausePlayback();
+  setCurrentTime(state.playback.currentTime + direction * getPoseFrameStepSeconds());
+}
+
+function initializePlayback(detail) {
+  cancelPlaybackLoop();
+  state.playback.currentTime = 0;
+  state.playback.duration = Math.max(0, detail.audio.duration || 0);
+  state.playback.isPlaying = false;
+  state.playback.playbackRate = Number.parseFloat(playbackRateSelect.value) || 1;
+  state.playback.useContextAudio = contextAudioToggle.checked;
+  refreshAudioSource();
+  renderCurrentTime();
+}
+
+async function fetchQueue() {
+  const response = await fetch("/api/segments");
+  const payload = await response.json();
+  state.items = payload.items;
+  state.index = payload.items.length > 0 ? 0 : -1;
+  queueCount.textContent = `${payload.total} segments`;
+  await loadCurrentSegment();
+}
+
+async function loadCurrentSegment() {
+  cancelPlaybackLoop();
+  pausePlayback();
+
+  if (state.index < 0 || state.index >= state.items.length) {
+    state.detail = null;
+    currentPosition.textContent = "—";
+    metadataList.innerHTML = "";
+    poseError.textContent = "";
+    melError.textContent = "";
+    state.playback.currentTime = 0;
+    state.playback.duration = 0;
+    refreshAudioSource();
+    renderCurrentTime();
+    return;
+  }
+
+  const selected = state.items[state.index];
+  currentPosition.textContent = `${state.index + 1} / ${state.items.length}`;
+
+  const response = await fetch(`/api/segments/${selected.record.segment_id}`);
+  state.detail = await response.json();
+
+  renderMetadata(state.detail.record);
+  initializePlayback(state.detail);
+}
+
 function move(delta) {
   if (state.items.length === 0) return;
   state.index = (state.index + delta + state.items.length) % state.items.length;
@@ -244,15 +489,89 @@ function randomSegment() {
   loadCurrentSegment();
 }
 
+playPauseButton.addEventListener("click", togglePlayback);
+stepBackwardButton.addEventListener("click", () => stepPlayback(-1));
+stepForwardButton.addEventListener("click", () => stepPlayback(1));
+playbackRateSelect.addEventListener("change", () => {
+  state.playback.playbackRate = Number.parseFloat(playbackRateSelect.value) || 1;
+  audioPlayer.playbackRate = state.playback.playbackRate;
+  if (state.playback.isPlaying) {
+    resetPlaybackAnchor();
+  }
+  renderCurrentTime();
+});
+
+contextAudioToggle.addEventListener("change", () => {
+  state.playback.useContextAudio = contextAudioToggle.checked;
+  refreshAudioSource();
+  renderCurrentTime();
+});
+
+timelineSlider.addEventListener("input", () => {
+  const nextTime = Number.parseFloat(timelineSlider.value) || 0;
+  setCurrentTime(nextTime);
+  if (state.playback.isPlaying) {
+    resetPlaybackAnchor();
+  }
+});
+
 document.querySelector("#prev-button").addEventListener("click", () => move(-1));
 document.querySelector("#next-button").addEventListener("click", () => move(1));
 document.querySelector("#random-button").addEventListener("click", randomSegment);
 
-window.addEventListener("keydown", (event) => {
-  if (event.target.tagName === "INPUT" || event.target.tagName === "TEXTAREA") return;
-  if (event.key === "ArrowRight") move(1);
-  if (event.key === "ArrowLeft")  move(-1);
-  if (event.key.toLowerCase() === "r") randomSegment();
+audioPlayer.addEventListener("loadedmetadata", () => {
+  audioPlayer.playbackRate = state.playback.playbackRate;
+  if (audioPlayer.dataset.pendingTime) {
+    withSuppressedAudioEvents(() => {
+      audioPlayer.currentTime = Number.parseFloat(audioPlayer.dataset.pendingTime) || 0;
+    });
+    delete audioPlayer.dataset.pendingTime;
+  } else {
+    syncAudioTime({ force: true });
+  }
+
+  if (state.playback.pendingAudioPlay) {
+    state.playback.pendingAudioPlay = false;
+    const promise = audioPlayer.play();
+    if (promise && typeof promise.catch === "function") {
+      promise.catch(() => {});
+    }
+  }
 });
 
+audioPlayer.addEventListener("play", () => {
+  if (state.playback.suppressAudioEvents || state.playback.isPlaying || !state.detail) return;
+  startPlayback({ fromAudioEvent: true });
+});
+
+audioPlayer.addEventListener("pause", () => {
+  if (state.playback.suppressAudioEvents || !state.playback.isPlaying) return;
+  pausePlayback({ fromAudioEvent: true });
+});
+
+audioPlayer.addEventListener("seeked", () => {
+  if (state.playback.suppressAudioEvents || !state.detail) return;
+  setCurrentTime(getSegmentTimeFromAudio(audioPlayer.currentTime), { syncAudio: false });
+  if (state.playback.isPlaying) {
+    resetPlaybackAnchor();
+  }
+});
+
+window.addEventListener("keydown", (event) => {
+  if (event.target.tagName === "INPUT" || event.target.tagName === "TEXTAREA" || event.target.tagName === "SELECT") {
+    return;
+  }
+
+  if (event.key === "ArrowRight") move(1);
+  if (event.key === "ArrowLeft") move(-1);
+  if (event.key.toLowerCase() === "r") randomSegment();
+  if (event.key === " ") {
+    event.preventDefault();
+    togglePlayback();
+  }
+  if (event.key === ".") stepPlayback(1);
+  if (event.key === ",") stepPlayback(-1);
+});
+
+renderCurrentTime();
 fetchQueue();
