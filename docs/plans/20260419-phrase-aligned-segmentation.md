@@ -110,15 +110,15 @@ across all joints → reject if below `min_motion_activity`.
 - Modify: `src/dance_dataset_builder/audio/features.py`
 - Modify: `tests/audio/test_features.py`
 
-- [ ] add `compute_downbeat_features(waveform, sr) -> dict` using madmom
+- [x] add `compute_downbeat_features(waveform, sr) -> dict` using madmom
   `DBNDownBeatTrackingProcessor`; returns `{"downbeat_timestamps": list[float]}`
-- [ ] add `detect_phrase_length(downbeat_timestamps, waveform, sr, fallback_bars) -> int`
+- [x] add `detect_phrase_length(downbeat_timestamps, waveform, sr, fallback_bars) -> int`
   using chroma autocorrelation: compute chroma frames, aggregate per bar, autocorrelate,
   find first peak in `[2, 4, 8]`, return fallback if peak confidence < 0.3
-- [ ] (madmom mypy override already added in Task 1)
-- [ ] write unit tests for `compute_downbeat_features` with a synthetic 4/4 waveform
-- [ ] write unit tests for `detect_phrase_length`: 4-bar phrase, 8-bar phrase, fallback case
-- [ ] run `uv run pytest tests/audio/ -q` — must pass
+- [x] (madmom mypy override already added in Task 1)
+- [x] write unit tests for `compute_downbeat_features` with a synthetic 4/4 waveform
+- [x] write unit tests for `detect_phrase_length`: 4-bar phrase, 8-bar phrase, fallback case
+- [x] run `uv run pytest tests/audio/ -q` — must pass
 
 ### Task 5: Update stage_02 to call downbeat detection
 
