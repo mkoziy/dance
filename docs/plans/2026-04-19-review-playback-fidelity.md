@@ -128,12 +128,12 @@
 - Modify: `tests/review/test_assets.py`
 - Modify: `tests/review/test_server.py`
 
-- [ ] extend `MelAsset` and `PoseAsset` in `src/dance_dataset_builder/review/models.py` with timing fields needed by the frontend
-- [ ] compute mel `seconds_per_column` and pose `fps`/`duration` in `src/dance_dataset_builder/review/assets.py` using `record.time_end - record.time_start` as the canonical segment duration
-- [ ] update `src/dance_dataset_builder/review/server.py` to return `audio.clip_url`, `audio.context_url`, `audio.duration`, and the timing-aware `assets` payload
-- [ ] write tests for new/changed functionality in `tests/review/test_assets.py` and `tests/review/test_server.py` covering successful timing metadata exposure
-- [ ] write tests for error/edge cases in `tests/review/test_assets.py` and `tests/review/test_server.py` covering missing arrays and missing segments without breaking panel-local failures
-- [ ] run tests - must pass before next task: `uv run pytest tests/review/test_assets.py tests/review/test_server.py -v`
+- [x] extend `MelAsset` and `PoseAsset` in `src/dance_dataset_builder/review/models.py` with timing fields needed by the frontend
+- [x] compute mel `seconds_per_column` and pose `fps`/`duration` in `src/dance_dataset_builder/review/assets.py` using `record.time_end - record.time_start` as the canonical segment duration
+- [x] update `src/dance_dataset_builder/review/server.py` to return `audio.clip_url`, `audio.context_url`, `audio.duration`, and the timing-aware `assets` payload
+- [x] write tests for new/changed functionality in `tests/review/test_assets.py` and `tests/review/test_server.py` covering successful timing metadata exposure
+- [x] write tests for error/edge cases in `tests/review/test_assets.py` and `tests/review/test_server.py` covering missing arrays and missing segments without breaking panel-local failures
+- [x] run tests - must pass before next task: `uv run pytest tests/review/test_assets.py tests/review/test_server.py -v`
 
 ### Task 4: Add a playback-control shell for the shared segment clock
 
