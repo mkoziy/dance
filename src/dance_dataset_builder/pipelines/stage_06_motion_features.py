@@ -106,8 +106,20 @@ def run_stage_06(
             updated_segments.append(seg)
             continue
 
+        pose_raw: np.ndarray | None = None
+        if seg.pose_raw_path:
+            try:
+                pose_raw = np.load(seg.pose_raw_path)
+            except Exception as exc:
+                logger.warning(
+                    "[{}] Could not load pose_raw for segment {} (travel features skipped): {}",
+                    seg.video_id,
+                    seg.id,
+                    exc,
+                )
+
         try:
-            features = compute_motion_features(pose_norm)
+            features = compute_motion_features(pose_norm, pose_raw=pose_raw)
         except Exception as exc:
             logger.warning(
                 "[{}] Feature computation failed for segment {}: {}", seg.video_id, seg.id, exc

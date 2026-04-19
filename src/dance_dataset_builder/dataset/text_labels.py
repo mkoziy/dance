@@ -43,6 +43,7 @@ _REPETITION_HIGH = 0.6
 _SYMMETRY_HIGH = 0.75
 _STATIONARITY_HIGH = 0.7
 _LATERAL_DOMINANCE = 1.5  # ratio: lateral_motion / vertical_motion
+_PATH_LENGTH_TRAVELING = 0.05  # metres; hip path length above which we note "traveling"
 
 
 # ---------------------------------------------------------------------------
@@ -82,11 +83,19 @@ def _qualifiers(motion: dict[str, Any]) -> list[str]:
     if sym >= _SYMMETRY_HIGH:
         notes.append("bilateral symmetry")
 
-    stat = float(motion.get("stationarity", 0.0))
-    if stat >= _STATIONARITY_HIGH:
-        notes.append("stationary")
-    elif stat < 1.0 - _STATIONARITY_HIGH:
-        notes.append("traveling")
+    # Prefer explicit path_length from raw-pose travel features when available;
+    # fall back to normalized-pose stationarity otherwise.
+    path_length = motion.get("path_length")
+    if path_length is not None:
+        if float(path_length) >= _PATH_LENGTH_TRAVELING:
+            notes.append("traveling")
+        # No "stationary" note when path_length is available and below threshold
+    else:
+        stat = float(motion.get("stationarity", 0.0))
+        if stat >= _STATIONARITY_HIGH:
+            notes.append("stationary")
+        elif stat < 1.0 - _STATIONARITY_HIGH:
+            notes.append("traveling")
 
     lr = float(motion.get("left_right_alternation", 0.0))
     if lr >= 0.5:

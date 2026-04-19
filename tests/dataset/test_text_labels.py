@@ -44,9 +44,10 @@ def _motion(
     symmetry_score: float = 0.5,
     stationarity: float = 0.5,
     left_right_alternation: float = 0.2,
+    path_length: float | None = None,
     **kwargs: float,
 ) -> dict:
-    return {
+    base = {
         "mean_speed": mean_speed,
         "arm_activity": arm_activity,
         "leg_activity": leg_activity,
@@ -64,6 +65,9 @@ def _motion(
         "stationarity": stationarity,
         "left_right_alternation": left_right_alternation,
     }
+    if path_length is not None:
+        base["path_length"] = path_length
+    return base
 
 
 # ---------------------------------------------------------------------------
@@ -315,3 +319,46 @@ def test_write_text_labels_roundtrip(tmp_path):
     assert loaded["segment_text_summary"] is not None
     assert loaded["cluster_text_summary"] is not None
     assert loaded["cluster_text_summary"].startswith("cluster: ")
+
+
+# ---------------------------------------------------------------------------
+# describe_segment — path_length travel qualifier
+# ---------------------------------------------------------------------------
+
+
+def test_describe_segment_traveling_from_path_length():
+    features = _motion(stationarity=0.9, path_length=0.2)
+    result = describe_segment(features)
+    assert "traveling" in result
+
+
+def test_describe_segment_no_traveling_when_path_length_low():
+    features = _motion(stationarity=0.1, path_length=0.01)
+    result = describe_segment(features)
+    assert "traveling" not in result
+
+
+def test_describe_segment_path_length_overrides_stationarity():
+    # stationarity says not stationary, but path_length says no travel
+    features = _motion(stationarity=0.1, path_length=0.01)
+    result = describe_segment(features)
+    assert "stationary" not in result
+    assert "traveling" not in result
+
+
+def test_describe_segment_stationary_falls_back_without_path_length():
+    features = _motion(stationarity=0.9)
+    result = describe_segment(features)
+    assert "stationary" in result
+
+
+def test_describe_segment_traveling_falls_back_without_path_length():
+    features = _motion(stationarity=0.1)
+    result = describe_segment(features)
+    assert "traveling" in result
+
+
+def test_describe_segment_path_length_zero_no_traveling():
+    features = _motion(path_length=0.0)
+    result = describe_segment(features)
+    assert "traveling" not in result

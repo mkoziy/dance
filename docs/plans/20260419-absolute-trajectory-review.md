@@ -101,12 +101,12 @@
 - Modify: `src/dance_dataset_builder/dataset/text_labels.py`
 - Modify: `tests/dataset/test_text_labels.py`
 
-- [ ] add raw/world-space travel feature computation for signed axis displacement, total path length, axis-specific travel distance, and travel-speed statistics
-- [ ] integrate travel features into segment motion metadata without regressing existing normalized-pose feature behavior
-- [ ] update text labeling or other downstream feature consumers to use explicit travel metrics where appropriate
-- [ ] write tests for new travel features using raw-pose fixtures where normalized pose would incorrectly appear stationary
-- [ ] write tests for edge/error cases such as too-few frames and all-zero dropout sequences
-- [ ] run tests - must pass before next task
+- [x] add raw/world-space travel feature computation for signed axis displacement, total path length, axis-specific travel distance, and travel-speed statistics
+- [x] integrate travel features into segment motion metadata without regressing existing normalized-pose feature behavior
+- [x] update text labeling or other downstream feature consumers to use explicit travel metrics where appropriate
+- [x] write tests for new travel features using raw-pose fixtures where normalized pose would incorrectly appear stationary
+- [x] write tests for edge/error cases such as too-few frames and all-zero dropout sequences
+- [x] run tests - must pass before next task
 
 ### Task 4: Extend review asset loading and API contracts for world-travel playback
 
