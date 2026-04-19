@@ -170,8 +170,8 @@
 - Modify: `docs/developer.md`
 - Modify: `README.md`
 
-- [ ] add a short `Review Playback Contract` note to `docs/developer.md` describing the canonical segment clock and required payload fields
-- [ ] update `README.md` near the review command to describe the synchronized segment timeline and optional parent-audio context mode
+- [x] add a short `Review Playback Contract` note to `docs/developer.md` describing the canonical segment clock and required payload fields
+- [x] update `README.md` near the review command to describe the synchronized segment timeline and optional parent-audio context mode
 - [x] add a short `Review Playback Contract` note to `docs/developer.md` describing the canonical segment clock and required payload fields
 - [x] update `README.md` near the review command to describe the synchronized segment timeline and optional parent-audio context mode
 - [x] write tests for new/changed functionality by verifying documentation references are consistent with the implemented contract during manual review
