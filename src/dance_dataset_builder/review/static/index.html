@@ -38,7 +38,55 @@
       <main class="review-layout">
 
         <section class="media-col">
-          <div class="panel panel--first">
+          <section class="timeline-shell panel panel--first">
+            <div class="timeline-shell__header">
+              <h2 class="panel-label">Segment Timeline</h2>
+              <p class="timeline-shell__note">Shared segment clock</p>
+            </div>
+
+            <div class="timeline-controls" aria-label="Playback controls">
+              <button id="play-pause-button" type="button" class="btn btn--primary">Play</button>
+              <button id="step-backward-button" type="button" class="btn btn--ghost">Step -1f</button>
+              <button id="step-forward-button" type="button" class="btn btn--ghost">Step +1f</button>
+
+              <label class="field-group" for="playback-rate-select">
+                <span class="field-label">Playback Rate</span>
+                <select id="playback-rate-select" class="field-control">
+                  <option value="0.5">0.5x</option>
+                  <option value="0.75">0.75x</option>
+                  <option value="1" selected>1x</option>
+                  <option value="1.25">1.25x</option>
+                  <option value="1.5">1.5x</option>
+                </select>
+              </label>
+
+              <label class="toggle-control" for="context-audio-toggle">
+                <input id="context-audio-toggle" type="checkbox">
+                <span>Use Context Audio</span>
+              </label>
+            </div>
+
+            <div class="timeline-scrubber">
+              <label class="field-group field-group--timeline" for="timeline-slider">
+                <span class="field-label">Timeline</span>
+                <input
+                  id="timeline-slider"
+                  class="timeline-slider"
+                  type="range"
+                  min="0"
+                  max="1"
+                  step="0.001"
+                  value="0"
+                >
+              </label>
+              <div class="timeline-readout" aria-live="polite">
+                <span id="current-time-label">0:00.000</span>
+                <span id="duration-label">0:00.000</span>
+              </div>
+            </div>
+          </section>
+
+          <div class="panel">
             <h2 class="panel-label">Audio</h2>
             <audio id="audio-player" controls></audio>
           </div>

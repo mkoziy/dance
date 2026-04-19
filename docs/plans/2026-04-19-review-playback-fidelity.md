@@ -142,12 +142,12 @@
 - Modify: `src/dance_dataset_builder/review/static/app.css`
 - Modify: `tests/review/test_server.py`
 
-- [ ] update `src/dance_dataset_builder/review/static/index.html` to add a segment timeline area with play/pause, timeline slider, playback-rate selector, frame-step buttons, and context-audio toggle
-- [ ] keep existing segment navigation controls (`prev`, `next`, `shuffle`) in `src/dance_dataset_builder/review/static/index.html`
-- [ ] add only the supporting layout rules needed in `src/dance_dataset_builder/review/static/app.css`
-- [ ] write tests for new/changed functionality in `tests/review/test_server.py` asserting the new control IDs and shell labels are present
-- [ ] write tests for error/edge cases in `tests/review/test_server.py` by preserving the existing assertions that legacy review/edit controls are absent
-- [ ] run tests - must pass before next task: `uv run pytest tests/review/test_server.py -v`
+- [x] update `src/dance_dataset_builder/review/static/index.html` to add a segment timeline area with play/pause, timeline slider, playback-rate selector, frame-step buttons, and context-audio toggle
+- [x] keep existing segment navigation controls (`prev`, `next`, `shuffle`) in `src/dance_dataset_builder/review/static/index.html`
+- [x] add only the supporting layout rules needed in `src/dance_dataset_builder/review/static/app.css`
+- [x] write tests for new/changed functionality in `tests/review/test_server.py` asserting the new control IDs and shell labels are present
+- [x] write tests for error/edge cases in `tests/review/test_server.py` by preserving the existing assertions that legacy review/edit controls are absent
+- [x] run tests - must pass before next task: `uv run pytest tests/review/test_server.py -v`
 
 ### Task 5: Refactor the frontend to use one shared segment clock
 

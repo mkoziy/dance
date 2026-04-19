@@ -115,6 +115,19 @@ def test_root_serves_review_app_shell(tmp_path: Path) -> None:
 
     assert response.status_code == 200
     assert "Segment Viewer" in response.text
+    assert "Segment Timeline" in response.text
+    assert "Shared segment clock" in response.text
+    assert "Playback Rate" in response.text
+    assert "Use Context Audio" in response.text
+    assert 'id="play-pause-button"' in response.text
+    assert 'id="timeline-slider"' in response.text
+    assert 'id="playback-rate-select"' in response.text
+    assert 'id="step-backward-button"' in response.text
+    assert 'id="step-forward-button"' in response.text
+    assert 'id="context-audio-toggle"' in response.text
+    assert 'id="prev-button"' in response.text
+    assert 'id="next-button"' in response.text
+    assert 'id="random-button"' in response.text
     assert "Save review" not in response.text
     assert "Apply" not in response.text
     assert 'id="filters-form"' not in response.text
