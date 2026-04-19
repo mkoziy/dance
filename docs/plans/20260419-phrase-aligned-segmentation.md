@@ -126,18 +126,18 @@ across all joints → reject if below `min_motion_activity`.
 - Modify: `src/dance_dataset_builder/pipelines/stage_02_audio.py`
 - Modify: `tests/pipelines/test_stage_02.py`
 
-- [ ] in `process_video_audio()`: call `compute_downbeat_features(waveform, sr)` after beat features
-- [ ] call `detect_phrase_length(downbeat_timestamps, waveform, sr, fallback_bars=4)` — use
+- [x] in `process_video_audio()`: call `compute_downbeat_features(waveform, sr)` after beat features
+- [x] call `detect_phrase_length(downbeat_timestamps, waveform, sr, fallback_bars=4)` — use
   hardcoded fallback here (config doesn't reach this function; phrase_detection_fallback_bars
   comes from SegmentationConfig, not BeatTrackingConfig — pass it as parameter)
-- [ ] populate `downbeat_timestamps` and `bars_per_phrase` on returned `AudioFeatures`
-- [ ] update stage_02 function signature to accept `seg_config` or just `fallback_bars: int`
+- [x] populate `downbeat_timestamps` and `bars_per_phrase` on returned `AudioFeatures`
+- [x] update stage_02 function signature to accept `seg_config` or just `fallback_bars: int`
   and pass from `PipelineConfig`
-- [ ] write tests: `process_video_audio` returns `AudioFeatures` with non-empty
+- [x] write tests: `process_video_audio` returns `AudioFeatures` with non-empty
   `downbeat_timestamps` and valid `bars_per_phrase`
-- [ ] write tests: madmom failure (empty audio) falls back gracefully — `downbeat_timestamps=[]`,
+- [x] write tests: madmom failure (empty audio) falls back gracefully — `downbeat_timestamps=[]`,
   `bars_per_phrase=fallback`
-- [ ] run `uv run pytest tests/pipelines/test_stage_02.py -q` — must pass
+- [x] run `uv run pytest tests/pipelines/test_stage_02.py -q` — must pass
 
 ### Task 6: Add phrase-based segmenter
 

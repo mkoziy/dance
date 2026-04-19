@@ -14,6 +14,7 @@ from dance_dataset_builder.domain.models import AudioFeatures, VideoMetadata
 from dance_dataset_builder.pipelines.stage_02_audio import (
     _checkpoint_path,
     _index_path,
+    process_video_audio,
     run_stage_02,
 )
 
@@ -180,6 +181,75 @@ class TestRunStage02Checkpoints:
         assert len(second) == 1
         assert second[0].video_id == first[0].video_id
         assert second[0].bpm == first[0].bpm
+
+
+class TestProcessVideoAudio:
+    def test_populates_downbeats_and_phrase_length(self, tmp_path: Path) -> None:
+        output_root = tmp_path / "output"
+        video_path = tmp_path / "video.mp4"
+        video_path.touch()
+        video_meta = _make_video_meta(video_path)
+        config = PipelineConfig()
+        waveform = np.linspace(-0.5, 0.5, config.audio.sample_rate, dtype=np.float32)
+
+        with (
+            patch("dance_dataset_builder.pipelines.stage_02_audio.extract_wav"),
+            patch(
+                "dance_dataset_builder.pipelines.stage_02_audio.load_waveform",
+                return_value=waveform,
+            ),
+            patch(
+                "dance_dataset_builder.pipelines.stage_02_audio.compute_mel_spectrogram",
+                return_value=np.zeros((8, config.beat_tracking.n_mel_bins), dtype=np.float32),
+            ),
+            patch(
+                "dance_dataset_builder.pipelines.stage_02_audio.compute_beat_features",
+                return_value={"bpm": 120.0, "beat_timestamps": [0.0, 0.5, 1.0, 1.5]},
+            ),
+            patch(
+                "dance_dataset_builder.pipelines.stage_02_audio.compute_downbeat_features",
+                return_value={"downbeat_timestamps": [0.0, 2.0, 4.0]},
+            ),
+            patch(
+                "dance_dataset_builder.pipelines.stage_02_audio.detect_phrase_length",
+                return_value=8,
+            ),
+        ):
+            result = process_video_audio(video_meta, config, output_root)
+
+        assert result is not None
+        assert result.downbeat_timestamps == [0.0, 2.0, 4.0]
+        assert result.bars_per_phrase == 8
+
+    def test_falls_back_gracefully_when_downbeats_are_unavailable(self, tmp_path: Path) -> None:
+        output_root = tmp_path / "output"
+        video_path = tmp_path / "video.mp4"
+        video_path.touch()
+        video_meta = _make_video_meta(video_path)
+        config = PipelineConfig()
+        config.segmentation.phrase_detection_fallback_bars = 6
+        waveform = np.array([], dtype=np.float32)
+
+        with (
+            patch("dance_dataset_builder.pipelines.stage_02_audio.extract_wav"),
+            patch(
+                "dance_dataset_builder.pipelines.stage_02_audio.load_waveform",
+                return_value=waveform,
+            ),
+            patch(
+                "dance_dataset_builder.pipelines.stage_02_audio.compute_mel_spectrogram",
+                return_value=np.zeros((1, config.beat_tracking.n_mel_bins), dtype=np.float32),
+            ),
+            patch(
+                "dance_dataset_builder.pipelines.stage_02_audio.compute_beat_features",
+                return_value={"bpm": 0.0, "beat_timestamps": []},
+            ),
+        ):
+            result = process_video_audio(video_meta, config, output_root)
+
+        assert result is not None
+        assert result.downbeat_timestamps == []
+        assert result.bars_per_phrase == 6
 
 
 # ---------------------------------------------------------------------------
