@@ -7,6 +7,7 @@ import pytest
 from pydantic import ValidationError
 
 from dance_dataset_builder.domain.models import (
+    AbsoluteTrajectory,
     AudioFeatures,
     ClusterAssignment,
     DatasetRecord,
@@ -101,6 +102,39 @@ def make_dataset_record() -> DatasetRecord:
 # ---------------------------------------------------------------------------
 # Construction tests
 # ---------------------------------------------------------------------------
+
+
+class TestAbsoluteTrajectory:
+    def test_construction(self):
+        traj = AbsoluteTrajectory(
+            timestamps=[0.0, 0.033, 0.066],
+            hip_midpoints_xyz=[[0.01, -0.02, 0.0], [0.02, -0.02, 0.0], [0.03, -0.02, 0.0]],
+        )
+        assert len(traj.timestamps) == 3
+        assert traj.hip_midpoints_xyz[0] == [0.01, -0.02, 0.0]
+
+    def test_empty_trajectory(self):
+        traj = AbsoluteTrajectory(timestamps=[], hip_midpoints_xyz=[])
+        assert traj.timestamps == []
+        assert traj.hip_midpoints_xyz == []
+
+    def test_missing_timestamps_raises(self):
+        with pytest.raises(ValidationError):
+            AbsoluteTrajectory(hip_midpoints_xyz=[[0.0, 0.0, 0.0]])
+
+    def test_missing_hip_midpoints_raises(self):
+        with pytest.raises(ValidationError):
+            AbsoluteTrajectory(timestamps=[0.0])
+
+    def test_roundtrip(self):
+        traj = AbsoluteTrajectory(
+            timestamps=[0.0, 0.033],
+            hip_midpoints_xyz=[[0.01, -0.02, 0.0], [0.02, -0.02, 0.0]],
+        )
+        raw = traj.model_dump_json_bytes()
+        loaded = AbsoluteTrajectory.model_from_json_bytes(raw)
+        assert loaded == traj
+
 
 class TestQAMetrics:
     def test_construction(self):
@@ -240,6 +274,11 @@ class TestSegment:
         assert seg.cluster_id is None
         assert seg.split is None
         assert seg.qa is None
+        assert seg.trajectory_path is None
+
+    def test_trajectory_path_field(self):
+        seg = make_segment().model_copy(update={"trajectory_path": "trajectories/seg.json"})
+        assert seg.trajectory_path == "trajectories/seg.json"
 
     def test_construction_full(self):
         seg = make_segment()
@@ -326,6 +365,11 @@ class TestDatasetRecord:
         assert dr.segment_id == "vid0001_seg0000"
         assert dr.cluster_id is None
         assert dr.split is None
+        assert dr.trajectory_path is None
+
+    def test_trajectory_path_field(self):
+        dr = make_dataset_record().model_copy(update={"trajectory_path": "trajectories/seg.json"})
+        assert dr.trajectory_path == "trajectories/seg.json"
 
     def test_construction_full(self):
         dr = make_dataset_record().model_copy(
@@ -420,3 +464,18 @@ class TestOrjsonRoundTrip:
         parsed = orjson.loads(raw)
         assert parsed["id"] == "vid0001_seg0000"
         assert parsed["beat_timestamps"] == [0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5]
+
+    def test_absolute_trajectory_roundtrip(self):
+        traj = AbsoluteTrajectory(
+            timestamps=[0.0, 0.033, 0.066],
+            hip_midpoints_xyz=[[0.01, -0.02, 0.0], [0.02, -0.02, 0.0], [0.03, -0.02, 0.0]],
+        )
+        self._roundtrip(traj)
+
+    def test_segment_with_trajectory_path_roundtrip(self):
+        seg = make_segment().model_copy(update={"trajectory_path": "trajectories/seg.json"})
+        self._roundtrip(seg)
+
+    def test_dataset_record_with_trajectory_path_roundtrip(self):
+        dr = make_dataset_record().model_copy(update={"trajectory_path": "trajectories/seg.json"})
+        self._roundtrip(dr)

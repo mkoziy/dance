@@ -91,6 +91,18 @@ Launch the local preview app for generated segments:
 uv run dance-pipeline review --config configs/v1.yaml
 ```
 
+The review app uses one synchronized segment timeline for pose playback, mel
+playhead rendering, and audio playback. By default it plays the materialized
+segment clip from `audio.clip_url`; the UI can also switch to the parent-track
+context source from `audio.context_url` without changing the shared segment
+clock.
+
+Pose playback defaults to world-travel view, where the stick figure moves
+across the canvas using the segment's absolute trajectory (hip midpoint in
+world coordinates). A toggle switches to body-centered view, which keeps the
+hip at the canvas center. When no trajectory artifact is available the UI
+degrades to body-centered rendering and labels the panel accordingly.
+
 The review app serves on `http://127.0.0.1:8000` by default. Override the bind
 address or port with `--host` and `--port`:
 
@@ -100,6 +112,12 @@ uv run dance-pipeline review --config configs/v1.yaml --host 0.0.0.0 --port 8123
 
 This command expects generated dataset output under `output_root`, especially
 `output/dataset/metadata.jsonl`, so run the pipeline first.
+
+If a pose or mel asset is missing, only that panel is expected to degrade while
+the rest of the review page remains usable. If timing metadata is missing from
+the review payload, synchronized playback is no longer guaranteed and the
+preferred behavior is to disable timeline-driven playback instead of falling
+back to browser repaint timing.
 
 Standalone entrypoints are also exposed:
 
@@ -134,6 +152,7 @@ output/
   audio/
   poses/raw/
   poses/normalized/
+  trajectories/
   features/audio/
   features/motion/
   features/segment_audio/
@@ -149,7 +168,7 @@ Each line in `dataset/metadata.jsonl` is a `DatasetRecord` with:
 - identity: `segment_id`, `video_id`
 - timing: `time_start`, `time_end`, `bpm`, `beat_timestamps`
 - phrase metadata: `bars_per_phrase` on segment records in `artifacts/05_segment_index.jsonl`
-- array paths: `mel_path`, `pose_raw_path`, `pose_norm_path`
+- array paths: `mel_path`, `pose_raw_path`, `pose_norm_path`, `trajectory_path` (optional)
 - derived annotations: `motion_features`, `audio_features`, `cluster_id`, `split`
 - QA and labeling: `qa`, `segment_text_summary`, `cluster_text_summary`
 

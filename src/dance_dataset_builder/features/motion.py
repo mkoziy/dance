@@ -325,26 +325,90 @@ def _empty_structure_features() -> dict[str, float]:
 
 
 # ---------------------------------------------------------------------------
+# Raw-pose world-space travel features
+# ---------------------------------------------------------------------------
+
+
+def compute_travel_features(pose_raw: np.ndarray) -> dict[str, float]:
+    """World-space hip travel features derived from raw (un-normalised) pose.
+
+    Uses the hip midpoint trajectory to measure how far the subject actually
+    moved through the environment.  These features are non-zero even when
+    normalized-pose features are stationary (because normalisation removes
+    the hip translation).
+
+    Args:
+        pose_raw: float array, shape [F, 33, 3] — raw world coordinates.
+
+    Returns:
+        dict with scalar float travel metrics.
+    """
+    if pose_raw.ndim != 3 or pose_raw.shape[1:] != (33, 3):
+        raise ValueError(f"Expected [F, 33, 3], got {pose_raw.shape}")
+
+    n = pose_raw.shape[0]
+    if n < 2:
+        return _empty_travel_features()
+
+    hip_mid = 0.5 * (pose_raw[:, _L_HIP, :] + pose_raw[:, _R_HIP, :])  # [F, 3]
+    steps = np.diff(hip_mid, axis=0)  # [F-1, 3]
+    step_lengths = np.asarray(np.linalg.norm(steps, axis=-1), dtype=np.float64)  # [F-1]
+
+    return {
+        "travel_x": float(hip_mid[-1, 0] - hip_mid[0, 0]),
+        "travel_y": float(hip_mid[-1, 1] - hip_mid[0, 1]),
+        "travel_z": float(hip_mid[-1, 2] - hip_mid[0, 2]),
+        "path_length": float(step_lengths.sum()),
+        "path_length_x": float(np.abs(steps[:, 0]).sum()),
+        "path_length_y": float(np.abs(steps[:, 1]).sum()),
+        "path_length_z": float(np.abs(steps[:, 2]).sum()),
+        "travel_speed_mean": float(step_lengths.mean()),
+        "travel_speed_max": float(step_lengths.max()),
+    }
+
+
+def _empty_travel_features() -> dict[str, float]:
+    return {
+        "travel_x": 0.0,
+        "travel_y": 0.0,
+        "travel_z": 0.0,
+        "path_length": 0.0,
+        "path_length_x": 0.0,
+        "path_length_y": 0.0,
+        "path_length_z": 0.0,
+        "travel_speed_mean": 0.0,
+        "travel_speed_max": 0.0,
+    }
+
+
+# ---------------------------------------------------------------------------
 # Combined feature computation
 # ---------------------------------------------------------------------------
 
 
-def compute_motion_features(pose: np.ndarray) -> dict[str, float]:
+def compute_motion_features(
+    pose_norm: np.ndarray,
+    pose_raw: np.ndarray | None = None,
+) -> dict[str, float]:
     """Compute all motion features for a single segment.
 
     Args:
-        pose: float array, shape [F, 33, 3] (normalised pose).
+        pose_norm: float array, shape [F, 33, 3] (normalised pose).
+        pose_raw: optional float array, shape [F, 33, 3] (raw world pose).
+            When provided, world-space travel features are added to the output.
 
     Returns:
         Flat dict of scalar feature values.
     """
-    if pose.ndim != 3 or pose.shape[1:] != (33, 3):
-        raise ValueError(f"Expected [F, 33, 3], got {pose.shape}")
+    if pose_norm.ndim != 3 or pose_norm.shape[1:] != (33, 3):
+        raise ValueError(f"Expected [F, 33, 3], got {pose_norm.shape}")
 
     features: dict[str, float] = {}
-    features.update(compute_aggregate_motion_features(pose))
-    features.update(compute_body_part_features(pose))
-    features.update(compute_structure_features(pose))
+    features.update(compute_aggregate_motion_features(pose_norm))
+    features.update(compute_body_part_features(pose_norm))
+    features.update(compute_structure_features(pose_norm))
+    if pose_raw is not None:
+        features.update(compute_travel_features(pose_raw))
     return features
 
 
