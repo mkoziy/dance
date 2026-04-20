@@ -221,7 +221,8 @@ Notable defaults from `configs/v1.yaml`:
 
 `stage_08_assemble`
 - input: segments + audio index + pose index
-- output: per-segment mel/pose arrays, `dataset/metadata.jsonl`
+- output: per-segment mel/pose arrays, per-segment trajectory JSON under
+  `output/trajectories/`, `dataset/metadata.jsonl`
 
 `stage_06_motion_features`
 - input: segments with array paths

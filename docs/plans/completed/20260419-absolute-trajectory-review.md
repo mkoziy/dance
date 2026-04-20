@@ -147,9 +147,9 @@
 - [x] verify test coverage meets project standard
 
 ### Task 7: [Final] Update documentation
-- [ ] update `README.md` if dataset/review contracts changed materially
-- [ ] update `docs/developer.md` with absolute trajectory and travel-feature semantics
-- [ ] move this plan to `docs/plans/completed/`
+- [x] update `README.md` if dataset/review contracts changed materially
+- [x] update `docs/developer.md` with absolute trajectory and travel-feature semantics
+- [x] move this plan to `docs/plans/completed/`
 
 ## Post-Completion
 *Items requiring manual intervention or external systems - no checkboxes, informational only*

@@ -152,6 +152,7 @@ output/
   audio/
   poses/raw/
   poses/normalized/
+  trajectories/
   features/audio/
   features/motion/
   features/segment_audio/
