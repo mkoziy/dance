@@ -13,6 +13,9 @@ const SKELETON_LINES = [
 const BODY_LANDMARKS = [0, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28];
 const TRAIL_LENGTH = 6;
 const AUDIO_SEEK_TOLERANCE_SECONDS = 0.15;
+const WORLD_TRAVEL_TARGET_CANVAS_FRACTION = 0.22;
+const WORLD_TRAVEL_MAX_SCALE = 3000;
+const WORLD_TRAVEL_MIN_DELTA = 1e-6;
 
 function jointRgb(idx) {
   if (idx === 0) return [122, 114, 104];
@@ -53,6 +56,82 @@ function clamp(value, min, max) {
   return Math.min(Math.max(value, min), max);
 }
 
+function computeTrajectoryScale(trajectory, canvas) {
+  if (!trajectory?.hip_midpoints_xyz?.length || !canvas) return 1;
+
+  const origin = trajectory.hip_midpoints_xyz[0];
+  let maxAbsDelta = 0;
+  for (const point of trajectory.hip_midpoints_xyz) {
+    maxAbsDelta = Math.max(
+      maxAbsDelta,
+      Math.abs(point[0] - origin[0]),
+      Math.abs(point[1] - origin[1]),
+    );
+  }
+
+  if (maxAbsDelta <= WORLD_TRAVEL_MIN_DELTA) return 1;
+
+  // MediaPipe world-landmark hip deltas are often tiny; scale them to a readable
+  // canvas travel range without changing the underlying pose shape.
+  const targetPixels = Math.min(canvas.width, canvas.height) * WORLD_TRAVEL_TARGET_CANVAS_FRACTION;
+  const targetUnits = targetPixels / 60;
+  return clamp(targetUnits / maxAbsDelta, 1, WORLD_TRAVEL_MAX_SCALE);
+}
+
+function computeTrajectoryCenter(trajectory) {
+  if (!trajectory?.hip_midpoints_xyz?.length) return [0, 0];
+
+  let minX = trajectory.hip_midpoints_xyz[0][0];
+  let maxX = trajectory.hip_midpoints_xyz[0][0];
+  let minY = trajectory.hip_midpoints_xyz[0][1];
+  let maxY = trajectory.hip_midpoints_xyz[0][1];
+
+  for (const point of trajectory.hip_midpoints_xyz) {
+    minX = Math.min(minX, point[0]);
+    maxX = Math.max(maxX, point[0]);
+    minY = Math.min(minY, point[1]);
+    maxY = Math.max(maxY, point[1]);
+  }
+
+  return [(minX + maxX) * 0.5, (minY + maxY) * 0.5];
+}
+
+function computeWorldTravelViewport(pose, trajectory) {
+  if (!pose?.frames?.length) return { dx: 0, dy: 0 };
+
+  const center = computeTrajectoryCenter(trajectory);
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+
+  for (let frameIndex = 0; frameIndex < pose.frames.length; frameIndex += 1) {
+    const frame = pose.frames[frameIndex];
+    const waypoint = trajectory?.hip_midpoints_xyz?.[Math.min(frameIndex, trajectory.hip_midpoints_xyz.length - 1)];
+    const offsetX = waypoint ? (waypoint[0] - center[0]) : 0;
+    const offsetY = waypoint ? (waypoint[1] - center[1]) : 0;
+
+    for (const idx of BODY_LANDMARKS) {
+      if (!frame[idx]) continue;
+      const x = frame[idx][0] + offsetX;
+      const y = frame[idx][1] + offsetY;
+      minX = Math.min(minX, x);
+      maxX = Math.max(maxX, x);
+      minY = Math.min(minY, y);
+      maxY = Math.max(maxY, y);
+    }
+  }
+
+  if (!Number.isFinite(minX) || !Number.isFinite(minY)) {
+    return { dx: 0, dy: 0 };
+  }
+
+  return {
+    dx: -((minX + maxX) * 0.5),
+    dy: -((minY + maxY) * 0.5),
+  };
+}
+
 function formatClock(seconds) {
   const safe = Math.max(0, seconds || 0);
   const minutes = Math.floor(safe / 60);
@@ -61,9 +140,10 @@ function formatClock(seconds) {
 }
 
 function projectLandmark(lm, canvas, dx = 0, dy = 0) {
+  const baseY = state.viewMode === 'world_travel' ? canvas.height * 0.45 : canvas.height * 0.7;
   return {
     x: canvas.width * 0.5 + (lm[0] + dx) * 60,
-    y: canvas.height * 0.7 + (lm[1] + dy) * 60,
+    y: baseY + (lm[1] + dy) * 60,
   };
 }
 
@@ -96,13 +176,19 @@ function drawPoseFrame(ctx, frame, canvas, alpha, dx = 0, dy = 0) {
 
 function getWorldOffset(frameIndex) {
   const trajectory = state.detail?.assets?.trajectory;
+  const pose = state.detail?.assets?.pose;
   if (state.viewMode !== 'world_travel' || !trajectory?.available || !trajectory.hip_midpoints_xyz) {
     return { dx: 0, dy: 0 };
   }
-  const origin = trajectory.hip_midpoints_xyz[0];
   const idx = clamp(frameIndex, 0, trajectory.hip_midpoints_xyz.length - 1);
   const current = trajectory.hip_midpoints_xyz[idx];
-  return { dx: current[0] - origin[0], dy: current[1] - origin[1] };
+  const center = computeTrajectoryCenter(trajectory);
+  const viewport = computeWorldTravelViewport(pose, trajectory);
+  const scale = computeTrajectoryScale(trajectory, poseCanvas);
+  return {
+    dx: ((current[0] - center[0]) * scale) + viewport.dx,
+    dy: ((current[1] - center[1]) * scale) + viewport.dy,
+  };
 }
 
 const state = {

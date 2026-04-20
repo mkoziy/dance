@@ -25,6 +25,30 @@ def test_get_world_offset_function_exists() -> None:
     assert "function getWorldOffset(" in src
 
 
+def test_compute_trajectory_scale_function_exists() -> None:
+    src = _js()
+    assert "function computeTrajectoryScale(" in src
+
+
+def test_get_world_offset_uses_trajectory_scale() -> None:
+    src = _js()
+    assert "const scale = computeTrajectoryScale(trajectory, poseCanvas);" in src
+    assert "const center = computeTrajectoryCenter(trajectory);" in src
+    assert "const viewport = computeWorldTravelViewport(pose, trajectory);" in src
+    assert "dx: ((current[0] - center[0]) * scale) + viewport.dx" in src
+    assert "dy: ((current[1] - center[1]) * scale) + viewport.dy" in src
+
+
+def test_compute_trajectory_center_function_exists() -> None:
+    src = _js()
+    assert "function computeTrajectoryCenter(" in src
+
+
+def test_compute_world_travel_viewport_function_exists() -> None:
+    src = _js()
+    assert "function computeWorldTravelViewport(" in src
+
+
 def test_get_world_offset_returns_zero_when_trajectory_unavailable() -> None:
     src = _js()
     assert "trajectory?.available" in src
@@ -34,6 +58,7 @@ def test_get_world_offset_returns_zero_when_trajectory_unavailable() -> None:
 def test_project_landmark_accepts_dx_dy_offset() -> None:
     src = _js()
     assert "function projectLandmark(lm, canvas, dx = 0, dy = 0)" in src
+    assert "state.viewMode === 'world_travel' ? canvas.height * 0.45 : canvas.height * 0.7" in src
 
 
 def test_draw_pose_frame_accepts_dx_dy_offset() -> None:
@@ -51,6 +76,7 @@ def test_render_pose_calls_get_world_offset() -> None:
     src = _js()
     assert "getWorldOffset(currentIndex)" in src
     assert "getWorldOffset(trailIndex)" in src
+    assert "const viewport = computeWorldTravelViewport(pose, trajectory);" in src
 
 
 def test_update_view_mode_ui_function_exists() -> None:
