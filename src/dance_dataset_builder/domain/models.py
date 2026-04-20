@@ -55,6 +55,16 @@ class _Base(BaseModel):
 # ---------------------------------------------------------------------------
 
 
+class AbsoluteTrajectory(_Base):
+    """Per-frame hip-midpoint trajectory for a segment in raw world coordinates."""
+
+    timestamps: list[float]
+    """Frame timestamps in seconds, one per frame."""
+
+    hip_midpoints_xyz: list[list[float]]
+    """Hip midpoint [[x, y, z], ...] in raw world coordinates, one entry per frame."""
+
+
 class QAMetrics(_Base):
     """Per-segment / per-video quality assessment metrics."""
 
@@ -212,6 +222,9 @@ class Segment(_Base):
     pose_norm_path: str
     """Path to normalised pose slice (.npy), shape [F, 33, 3]."""
 
+    trajectory_path: str | None = None
+    """Path to absolute trajectory artifact (.json) for this segment, when available."""
+
     motion_features: dict[str, Any] | None = None
     """Aggregate motion descriptors (populated by stage 06)."""
 
@@ -286,6 +299,9 @@ class DatasetRecord(_Base):
 
     pose_norm_path: str
     """Normalised pose slice, shape [F, 33, 3]."""
+
+    trajectory_path: str | None = None
+    """Path to absolute trajectory artifact (.json), when available."""
 
     # Features (may be None before the feature stages run)
     motion_features: dict[str, Any] | None = None

@@ -136,7 +136,7 @@ def run_stage_08(
         # Slice and write per-segment arrays; returns segment with paths filled
         try:
             updated_seg = save_segment_arrays(
-                segment, grid, pose_raw, pose_norm, mel, output_root
+                segment, grid, pose_raw, pose_norm, mel, output_root, pose_sequence=ps
             )
         except Exception as exc:
             logger.warning(

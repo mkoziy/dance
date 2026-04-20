@@ -20,6 +20,22 @@
         <div class="topbar-right">
           <span id="current-position" class="position-counter">—</span>
           <span id="queue-count" class="queue-label">0 segments</span>
+          <div class="jump-controls">
+            <label class="field-group field-group--compact" for="video-search-input">
+              <span class="field-label">Jump to Video</span>
+              <input
+                id="video-search-input"
+                class="field-control"
+                type="search"
+                placeholder="Search video_id"
+                autocomplete="off"
+              >
+            </label>
+            <label class="field-group field-group--compact sr-only" for="video-jump-select">
+              <span class="field-label">Matching Videos</span>
+            </label>
+            <select id="video-jump-select" class="field-control jump-select" size="1" aria-label="Matching videos"></select>
+          </div>
         </div>
       </header>
 
@@ -38,13 +54,73 @@
       <main class="review-layout">
 
         <section class="media-col">
-          <div class="panel panel--first">
+          <section class="timeline-shell panel panel--first">
+            <div class="timeline-shell__header">
+              <h2 class="panel-label">Segment Timeline</h2>
+              <div class="timeline-status">
+                <p class="timeline-shell__note">Shared segment clock</p>
+                <span id="playback-status-label" class="timeline-status__label">Ready</span>
+              </div>
+            </div>
+
+            <div class="timeline-controls" aria-label="Playback controls">
+              <button id="play-pause-button" type="button" class="btn btn--primary">Play</button>
+              <button id="step-backward-button" type="button" class="btn btn--ghost">Step -1f</button>
+              <button id="step-forward-button" type="button" class="btn btn--ghost">Step +1f</button>
+
+              <label class="field-group" for="playback-rate-select">
+                <span class="field-label">Playback Rate</span>
+                <select id="playback-rate-select" class="field-control">
+                  <option value="0.5">0.5x</option>
+                  <option value="0.75">0.75x</option>
+                  <option value="1" selected>1x</option>
+                  <option value="1.25">1.25x</option>
+                  <option value="1.5">1.5x</option>
+                </select>
+              </label>
+
+              <label class="toggle-control" for="context-audio-toggle">
+                <input id="context-audio-toggle" type="checkbox">
+                <span>Use Context Audio</span>
+              </label>
+            </div>
+
+            <div class="timeline-scrubber">
+              <label class="field-group field-group--timeline" for="timeline-slider">
+                <span class="field-label">Timeline</span>
+                <input
+                  id="timeline-slider"
+                  class="timeline-slider"
+                  type="range"
+                  min="0"
+                  max="1"
+                  step="0.001"
+                  value="0"
+                >
+              </label>
+              <div class="timeline-readout" aria-live="polite">
+                <span id="current-time-label">0:00.000</span>
+                <span id="duration-label">0:00.000</span>
+              </div>
+            </div>
+          </section>
+
+          <div class="panel">
             <h2 class="panel-label">Audio</h2>
             <audio id="audio-player" controls></audio>
           </div>
 
           <div class="panel">
-            <h2 class="panel-label">Pose</h2>
+            <div class="panel-header">
+              <h2 class="panel-label">Pose</h2>
+              <div class="view-mode-controls">
+                <label class="toggle-control toggle-control--small" for="view-mode-toggle">
+                  <input id="view-mode-toggle" type="checkbox" checked>
+                  <span>World Travel</span>
+                </label>
+                <span id="view-mode-label" class="view-mode-label">World Travel</span>
+              </div>
+            </div>
             <canvas id="pose-canvas" width="480" height="320"></canvas>
             <p id="pose-error" class="panel-error"></p>
           </div>

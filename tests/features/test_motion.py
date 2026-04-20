@@ -16,6 +16,7 @@ from dance_dataset_builder.features.motion import (
     compute_motion_features,
     compute_speed,
     compute_structure_features,
+    compute_travel_features,
     compute_velocity,
 )
 
@@ -449,3 +450,157 @@ class TestMotionFeatureScaler:
         assert not np.any(np.isnan(matrix_norm))
         # Constant column should become all zeros
         np.testing.assert_allclose(matrix_norm[:, 0], 0.0, atol=1e-5)
+
+
+# ---------------------------------------------------------------------------
+# compute_travel_features
+# ---------------------------------------------------------------------------
+
+
+def make_traveling_raw_pose(
+    n_frames: int = 30,
+    step_per_frame: float = 0.01,
+    axis: int = 0,
+) -> np.ndarray:
+    """Raw pose where hips advance along one axis each frame (simulating travel)."""
+    pose = np.zeros((n_frames, N_JOINTS, 3), dtype=np.float32)
+    for f in range(n_frames):
+        pose[f, 23, axis] = f * step_per_frame  # left hip
+        pose[f, 24, axis] = f * step_per_frame  # right hip
+    return pose
+
+
+class TestComputeTravelFeatures:
+    def test_expected_keys(self):
+        pose = make_traveling_raw_pose()
+        feats = compute_travel_features(pose)
+        expected = {
+            "travel_x", "travel_y", "travel_z",
+            "path_length", "path_length_x", "path_length_y", "path_length_z",
+            "travel_speed_mean", "travel_speed_max",
+        }
+        assert set(feats.keys()) == expected
+
+    def test_all_float(self):
+        pose = make_traveling_raw_pose()
+        feats = compute_travel_features(pose)
+        for k, v in feats.items():
+            assert isinstance(v, float), f"{k} is not float"
+
+    def test_zero_pose_gives_zero_travel(self):
+        pose = np.zeros((20, N_JOINTS, 3), dtype=np.float32)
+        feats = compute_travel_features(pose)
+        for v in feats.values():
+            assert v == pytest.approx(0.0, abs=1e-7)
+
+    def test_x_travel_matches_hip_displacement(self):
+        n = 10
+        step = 0.05
+        pose = make_traveling_raw_pose(n_frames=n, step_per_frame=step, axis=0)
+        feats = compute_travel_features(pose)
+        expected_travel_x = (n - 1) * step
+        assert feats["travel_x"] == pytest.approx(expected_travel_x, abs=1e-5)
+
+    def test_path_length_equals_sum_of_steps(self):
+        n = 10
+        step = 0.03
+        pose = make_traveling_raw_pose(n_frames=n, step_per_frame=step, axis=0)
+        feats = compute_travel_features(pose)
+        expected = (n - 1) * step
+        assert feats["path_length"] == pytest.approx(expected, abs=1e-5)
+        assert feats["path_length_x"] == pytest.approx(expected, abs=1e-5)
+
+    def test_axis_specific_path_length_only_for_active_axis(self):
+        pose = make_traveling_raw_pose(n_frames=20, step_per_frame=0.02, axis=0)
+        feats = compute_travel_features(pose)
+        assert feats["path_length_x"] > 0
+        assert feats["path_length_y"] == pytest.approx(0.0, abs=1e-7)
+        assert feats["path_length_z"] == pytest.approx(0.0, abs=1e-7)
+
+    def test_signed_displacement_can_be_negative(self):
+        n = 15
+        step = -0.02
+        pose = make_traveling_raw_pose(n_frames=n, step_per_frame=step, axis=1)
+        feats = compute_travel_features(pose)
+        assert feats["travel_y"] < 0
+
+    def test_travel_speed_mean_positive_for_moving(self):
+        pose = make_traveling_raw_pose(n_frames=20, step_per_frame=0.01)
+        feats = compute_travel_features(pose)
+        assert feats["travel_speed_mean"] > 0
+
+    def test_travel_speed_max_gte_mean(self):
+        pose = make_traveling_raw_pose(n_frames=20, step_per_frame=0.01)
+        feats = compute_travel_features(pose)
+        assert feats["travel_speed_max"] >= feats["travel_speed_mean"]
+
+    def test_single_frame_returns_zero_travel(self):
+        pose = np.ones((1, N_JOINTS, 3), dtype=np.float32)
+        feats = compute_travel_features(pose)
+        for v in feats.values():
+            assert v == pytest.approx(0.0, abs=1e-7)
+
+    def test_invalid_shape_raises(self):
+        with pytest.raises(ValueError):
+            compute_travel_features(np.zeros((10, 17, 3)))
+
+    def test_nonzero_when_normalized_pose_is_stationary(self):
+        # Simulates a dancer moving: raw pose has hip advancing each frame
+        # (non-zero hip offset), while normalized pose would zero-out the hip.
+        n = 20
+        pose_raw = make_traveling_raw_pose(n_frames=n, step_per_frame=0.05)
+
+        # Build normalized pose: hip midpoint zeroed per frame (body-centered)
+        from dance_dataset_builder.pose.normalizer import normalize_pose
+        pose_norm = normalize_pose(pose_raw)
+
+        raw_feats = compute_travel_features(pose_raw)
+        norm_feats = compute_travel_features(pose_norm)
+
+        # Raw pose shows significant travel
+        assert raw_feats["path_length"] > 0.1
+        # Normalized pose has hip zeroed per frame → near-zero travel
+        assert norm_feats["path_length"] < raw_feats["path_length"]
+
+
+# ---------------------------------------------------------------------------
+# compute_motion_features — with pose_raw
+# ---------------------------------------------------------------------------
+
+
+class TestComputeMotionFeaturesWithRaw:
+    def test_without_raw_no_travel_keys(self):
+        pose_norm = make_pose(30)
+        feats = compute_motion_features(pose_norm)
+        assert "path_length" not in feats
+        assert "travel_x" not in feats
+
+    def test_with_raw_adds_travel_keys(self):
+        pose_norm = make_pose(30)
+        pose_raw = make_traveling_raw_pose(n_frames=30, step_per_frame=0.01)
+        feats = compute_motion_features(pose_norm, pose_raw=pose_raw)
+        assert "path_length" in feats
+        assert "travel_x" in feats
+        assert "travel_speed_mean" in feats
+
+    def test_with_raw_preserves_normalized_keys(self):
+        pose_norm = make_pose(30)
+        pose_raw = make_traveling_raw_pose(n_frames=30, step_per_frame=0.01)
+        feats = compute_motion_features(pose_norm, pose_raw=pose_raw)
+        assert "mean_speed" in feats
+        assert "arm_activity" in feats
+        assert "stationarity" in feats
+
+    def test_with_raw_all_float(self):
+        pose_norm = make_pose(30)
+        pose_raw = make_traveling_raw_pose(n_frames=30, step_per_frame=0.01)
+        feats = compute_motion_features(pose_norm, pose_raw=pose_raw)
+        for k, v in feats.items():
+            assert isinstance(v, float), f"{k} is not float"
+
+    def test_with_raw_no_nan(self):
+        pose_norm = make_pose(30)
+        pose_raw = make_traveling_raw_pose(n_frames=30, step_per_frame=0.02)
+        feats = compute_motion_features(pose_norm, pose_raw=pose_raw)
+        for k, v in feats.items():
+            assert not (v != v), f"NaN in {k}"  # NaN check without math import
