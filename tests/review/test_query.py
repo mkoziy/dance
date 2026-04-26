@@ -39,7 +39,49 @@ def test_filter_records_by_cluster_and_split() -> None:
     assert [record.segment_id for record in filtered] == ["seg1", "seg2"]
 
 
-def test_filter_records_by_video_and_bpm_range() -> None:
+def test_filter_by_channel_returns_matching_records() -> None:
+    records = [
+        make_record("seg1", video_id="vid1"),
+        make_record("seg2", video_id="vid2"),
+        make_record("seg3", video_id="vid3"),
+    ]
+    video_channel = {"vid1": "antonperekin", "vid2": "antonperekin", "vid3": "other"}
+
+    filtered = filter_records(records, video_channel=video_channel, channel="antonperekin")
+
+    assert [r.segment_id for r in filtered] == ["seg1", "seg2"]
+
+
+def test_filter_channel_none_is_noop() -> None:
+    records = [make_record("seg1"), make_record("seg2")]
+    video_channel = {"vid1": "antonperekin"}
+
+    filtered = filter_records(records, video_channel=video_channel, channel=None)
+
+    assert len(filtered) == 2
+
+
+def test_filter_channel_without_video_channel_is_noop() -> None:
+    records = [make_record("seg1"), make_record("seg2")]
+
+    filtered = filter_records(records, channel="antonperekin")
+
+    assert len(filtered) == 2
+
+
+def test_filter_missing_video_id_treated_as_none() -> None:
+    records = [
+        make_record("seg1", video_id="vid1"),
+        make_record("seg2", video_id="vid_unknown"),
+    ]
+    video_channel: dict[str, str | None] = {"vid1": "antonperekin"}
+
+    filtered = filter_records(records, video_channel=video_channel, channel="antonperekin")
+
+    assert [r.segment_id for r in filtered] == ["seg1"]
+
+
+def test_filter_by_video_and_bpm_range() -> None:
     records = [
         make_record("seg1", video_id="vid1", bpm=100.0),
         make_record("seg2", video_id="vid2", bpm=120.0),

@@ -99,11 +99,11 @@ def filter_records(
 - Modify: `src/dance_dataset_builder/review/query.py`
 - Modify: `tests/review/test_query.py`
 
-- [ ] add `video_channel: dict[str, str | None] | None = None` and `channel: str | None = None` params to `filter_records`
-- [ ] implement filter: skip record when `channel` is set and `video_channel.get(record.video_id) != channel`
-- [ ] when `video_channel` is None and `channel` is set, skip filter (graceful no-op)
-- [ ] write tests: filter by channel returns only matching records; `None` channel is a no-op; missing video_id in lookup is treated as `None`
-- [ ] run `uv run pytest tests/review/test_query.py -v --tb=short` — must pass
+- [x] add `video_channel: dict[str, str | None] | None = None` and `channel: str | None = None` params to `filter_records`
+- [x] implement filter: skip record when `channel` is set and `video_channel.get(record.video_id) != channel`
+- [x] when `video_channel` is None and `channel` is set, skip filter (graceful no-op)
+- [x] write tests: filter by channel returns only matching records; `None` channel is a no-op; missing video_id in lookup is treated as `None`
+- [x] run `uv run pytest tests/review/test_query.py -v --tb=short` — must pass
 
 ### Task 3: Server — `video_channel` lookup, `/api/channels`, and `?channel=` query param
 
