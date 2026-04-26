@@ -11,7 +11,7 @@ from urllib.parse import parse_qs, urlparse
 
 import orjson
 
-from dance_dataset_builder.domain.models import DatasetRecord
+from dance_dataset_builder.domain.models import DatasetRecord, VideoMetadata
 from dance_dataset_builder.review.assets import load_segment_assets
 from dance_dataset_builder.review.audio_clip import build_audio_clip
 from dance_dataset_builder.review.manifest import load_manifest
@@ -69,6 +69,8 @@ class ReviewApp:
                 return self._serve_static("app.css", "text/css; charset=utf-8")
             if method == "GET" and path == "/app.js":
                 return self._serve_static("app.js", "application/javascript; charset=utf-8")
+            if method == "GET" and path == "/api/channels":
+                return self._json_response(self._list_channels())
             if method == "GET" and path == "/api/segments":
                 return self._json_response(self._list_segments(query))
             if method == "GET" and path.startswith("/api/segments/"):
@@ -88,21 +90,44 @@ class ReviewApp:
     def _records(self) -> list[DatasetRecord]:
         return load_manifest(self.manifest_path)
 
+    def _video_channel_map(self) -> dict[str, str | None]:
+        video_manifest = self.output_root / "artifacts" / "01_video_manifest.jsonl"
+        if not video_manifest.exists():
+            return {}
+        result: dict[str, str | None] = {}
+        with video_manifest.open("rb") as fh:
+            for line in fh:
+                line = line.strip()
+                if line:
+                    meta = VideoMetadata.model_from_json_bytes(line)
+                    result[meta.id] = meta.channel
+        return result
+
+    def _list_channels(self) -> dict[str, Any]:
+        vc = self._video_channel_map()
+        channels = sorted({ch for ch in vc.values() if ch is not None})
+        return {"channels": channels}
+
     def _list_segments(self, query: dict[str, list[str]]) -> dict[str, Any]:
         records = self._records()
+        video_channel = self._video_channel_map()
         filtered = filter_records(
             records,
+            video_channel=video_channel,
+            channel=_first(query, "channel"),
             split=_first(query, "split"),
             cluster_id=_parse_optional_int(_first(query, "cluster_id")),
             video_id=_first(query, "video_id"),
             bpm_min=_parse_optional_float(_first(query, "bpm_min")),
             bpm_max=_parse_optional_float(_first(query, "bpm_max")),
         )
+        video_ids = {r.video_id for r in filtered}
+        video_channels = {vid: video_channel.get(vid) for vid in video_ids}
         items = [
             {"record": record.model_dump(mode="json")}
             for record in filtered
         ]
-        return {"items": items, "total": len(items)}
+        return {"items": items, "total": len(items), "video_channels": video_channels}
 
     def _segment_detail(self, segment_id: str) -> dict[str, Any]:
         records = self._records()

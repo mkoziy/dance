@@ -111,13 +111,13 @@ def filter_records(
 - Modify: `src/dance_dataset_builder/review/server.py`
 - Modify: `tests/review/test_server.py`
 
-- [ ] load `output_root / "artifacts" / "01_video_manifest.jsonl"` at manifest load time to build `self._video_channel: dict[str, str | None]`; if file missing, default to `{}`
-- [ ] add `GET /api/channels` route: returns `{"channels": sorted(non-None values)}`; returns `{"channels": []}` when `_video_channel` is empty or all channels are None
-- [ ] in `_list_segments`, extract `channel` from query params, pass `video_channel=self._video_channel, channel=channel` to `filter_records`, and include `"video_channels": {vid: ch}` map in the JSON response alongside `records` and `total`
-- [ ] write test for `/api/channels` with a manifest containing two channels plus one None-channel video
-- [ ] write test that `?channel=antonperekin` filters segments correctly end-to-end through the server
-- [ ] write test that `/api/channels` returns `[]` when all videos have `channel=None`
-- [ ] run `uv run pytest tests/review/test_server.py -v --tb=short` — must pass
+- [x] load `output_root / "artifacts" / "01_video_manifest.jsonl"` at manifest load time to build `self._video_channel: dict[str, str | None]`; if file missing, default to `{}`
+- [x] add `GET /api/channels` route: returns `{"channels": sorted(non-None values)}`; returns `{"channels": []}` when `_video_channel` is empty or all channels are None
+- [x] in `_list_segments`, extract `channel` from query params, pass `video_channel=self._video_channel, channel=channel` to `filter_records`, and include `"video_channels": {vid: ch}` map in the JSON response alongside `records` and `total`
+- [x] write test for `/api/channels` with a manifest containing two channels plus one None-channel video
+- [x] write test that `?channel=antonperekin` filters segments correctly end-to-end through the server
+- [x] write test that `/api/channels` returns `[]` when all videos have `channel=None`
+- [x] run `uv run pytest tests/review/test_server.py -v --tb=short` — must pass
 
 ### Task 4: Review UI — channel filter strip and metadata label
 

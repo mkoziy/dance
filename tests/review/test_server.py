@@ -242,6 +242,95 @@ def test_segment_detail_world_travel_unavailable_when_trajectory_file_missing(tm
     assert payload["assets"]["trajectory"]["error"] is not None
 
 
+def _write_video_manifest(output_root: Path, entries: list[dict]) -> None:
+    import json as _json
+
+    path = output_root / "artifacts" / "01_video_manifest.jsonl"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    lines = "\n".join(_json.dumps(e) for e in entries) + "\n"
+    path.write_text(lines, encoding="utf-8")
+
+
+def _base_video_entry(video_id: str, channel: str | None) -> dict:
+    return {
+        "id": video_id,
+        "path": f"/videos/{video_id}.mp4",
+        "duration": 30.0,
+        "width": 1920,
+        "height": 1080,
+        "fps": 30.0,
+        "codec": "h264",
+        "has_audio": True,
+        "channel": channel,
+    }
+
+
+def test_api_channels_returns_sorted_non_none_channels(tmp_path: Path) -> None:
+    output_root = tmp_path / "output"
+    _write_manifest(output_root)
+    _write_video_manifest(output_root, [
+        _base_video_entry("vid1", "antonperekin"),
+        _base_video_entry("vid2", "zarinfard"),
+        _base_video_entry("vid3", None),
+    ])
+    client = create_review_app(output_root).test_client()
+
+    response = client.get("/api/channels")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["channels"] == ["antonperekin", "zarinfard"]
+
+
+def test_api_channels_returns_empty_when_all_none(tmp_path: Path) -> None:
+    output_root = tmp_path / "output"
+    _write_manifest(output_root)
+    _write_video_manifest(output_root, [
+        _base_video_entry("vid1", None),
+        _base_video_entry("vid2", None),
+    ])
+    client = create_review_app(output_root).test_client()
+
+    response = client.get("/api/channels")
+
+    assert response.status_code == 200
+    assert response.json()["channels"] == []
+
+
+def _write_two_channel_manifest(output_root: Path) -> None:
+    manifest_path = output_root / "dataset" / "metadata.jsonl"
+    manifest_path.parent.mkdir(parents=True, exist_ok=True)
+    manifest_path.write_text(
+        '{"segment_id":"seg1","video_id":"vid1","time_start":0.0,"time_end":1.0,"bpm":120.0,'
+        '"beat_timestamps":[0.0],"mel_path":"output/features/audio/seg1.npy",'
+        '"pose_raw_path":"output/poses/raw/seg1.npy","pose_norm_path":"output/poses/normalized/seg1.npy",'
+        '"cluster_id":null,"split":null}\n'
+        '{"segment_id":"seg2","video_id":"vid2","time_start":0.0,"time_end":1.0,"bpm":120.0,'
+        '"beat_timestamps":[0.0],"mel_path":"output/features/audio/seg2.npy",'
+        '"pose_raw_path":"output/poses/raw/seg2.npy","pose_norm_path":"output/poses/normalized/seg2.npy",'
+        '"cluster_id":null,"split":null}\n',
+        encoding="utf-8",
+    )
+
+
+def test_channel_query_param_filters_segments_end_to_end(tmp_path: Path) -> None:
+    output_root = tmp_path / "output"
+    _write_two_channel_manifest(output_root)
+    _write_video_manifest(output_root, [
+        _base_video_entry("vid1", "antonperekin"),
+        _base_video_entry("vid2", "zarinfard"),
+    ])
+    client = create_review_app(output_root).test_client()
+
+    response = client.get("/api/segments?channel=antonperekin")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["total"] == 1
+    assert payload["items"][0]["record"]["segment_id"] == "seg1"
+    assert payload["video_channels"]["vid1"] == "antonperekin"
+
+
 def test_write_handler_response_ignores_broken_pipe() -> None:
     events: list[object] = []
 
