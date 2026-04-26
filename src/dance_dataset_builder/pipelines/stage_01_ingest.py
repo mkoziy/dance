@@ -21,6 +21,11 @@ _CHECKPOINT_NAME = "01_video_manifest.done"
 _MANIFEST_NAME = "01_video_manifest.jsonl"
 
 
+def _channel_from_path(video_path: Path, video_root: Path) -> str | None:
+    rel = video_path.relative_to(video_root)
+    return rel.parts[0] if len(rel.parts) > 1 else None
+
+
 def _checkpoint_path(output_root: Path) -> Path:
     return output_root / "artifacts" / ".checkpoints" / _CHECKPOINT_NAME
 
@@ -88,6 +93,8 @@ def run_stage_01(
             logger.warning("Could not read metadata for {} — skipping: {}", vpath.name, exc)
             rejected.append((vpath, [f"metadata error: {exc}"]))
             continue
+
+        meta = meta.model_copy(update={"channel": _channel_from_path(vpath, video_root)})
 
         errors = validate_video(meta, config)
         if errors:

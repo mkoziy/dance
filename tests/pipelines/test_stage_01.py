@@ -11,6 +11,7 @@ import pytest
 from dance_dataset_builder.config.schema import PipelineConfig
 from dance_dataset_builder.domain.models import VideoMetadata
 from dance_dataset_builder.pipelines.stage_01_ingest import (
+    _channel_from_path,
     _checkpoint_path,
     _manifest_path,
     run_stage_01,
@@ -36,6 +37,28 @@ def _make_meta(**kwargs) -> VideoMetadata:  # type: ignore[no-untyped-def]
     }
     defaults.update(kwargs)
     return VideoMetadata(**defaults)
+
+
+# ---------------------------------------------------------------------------
+# _channel_from_path
+# ---------------------------------------------------------------------------
+
+
+class TestChannelFromPath:
+    def test_subfolder_returns_channel_name(self, tmp_path: Path) -> None:
+        video_root = tmp_path / "videos"
+        vpath = video_root / "antonperekin" / "foo.mp4"
+        assert _channel_from_path(vpath, video_root) == "antonperekin"
+
+    def test_top_level_returns_none(self, tmp_path: Path) -> None:
+        video_root = tmp_path / "videos"
+        vpath = video_root / "loose.mp4"
+        assert _channel_from_path(vpath, video_root) is None
+
+    def test_nested_subfolder_returns_first_component(self, tmp_path: Path) -> None:
+        video_root = tmp_path / "videos"
+        vpath = video_root / "channel_a" / "sub" / "deep.mp4"
+        assert _channel_from_path(vpath, video_root) == "channel_a"
 
 
 # ---------------------------------------------------------------------------
@@ -239,6 +262,39 @@ class TestRunStage01:
         assert result == []
         # Stage still writes sentinel and empty manifest
         assert _checkpoint_path(output_root).exists()
+
+    def test_subfolder_video_gets_channel_set(self, tmp_path: Path) -> None:
+        video_root = tmp_path / "videos"
+        channel_dir = video_root / "antonperekin"
+        channel_dir.mkdir(parents=True)
+        vpath = channel_dir / "clip.mp4"
+        vpath.touch()
+        output_root = tmp_path / "output"
+
+        with patch(
+            "dance_dataset_builder.pipelines.stage_01_ingest.extract_video_metadata",
+            return_value=self._valid_meta(vpath),
+        ):
+            result = run_stage_01(PipelineConfig(), video_root, output_root)
+
+        assert len(result) == 1
+        assert result[0].channel == "antonperekin"
+
+    def test_top_level_video_has_no_channel(self, tmp_path: Path) -> None:
+        video_root = tmp_path / "videos"
+        video_root.mkdir()
+        vpath = video_root / "loose.mp4"
+        vpath.touch()
+        output_root = tmp_path / "output"
+
+        with patch(
+            "dance_dataset_builder.pipelines.stage_01_ingest.extract_video_metadata",
+            return_value=self._valid_meta(vpath),
+        ):
+            result = run_stage_01(PipelineConfig(), video_root, output_root)
+
+        assert len(result) == 1
+        assert result[0].channel is None
 
     def test_manifest_round_trip(self, tmp_path: Path) -> None:
         video_root = tmp_path / "videos"

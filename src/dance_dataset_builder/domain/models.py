@@ -123,6 +123,9 @@ class VideoMetadata(_Base):
     has_audio: bool
     """True if the video contains at least one audio stream."""
 
+    channel: str | None = None
+    """Source channel name derived from the first subfolder under video_root, or None."""
+
 
 class AudioFeatures(_Base):
     """Audio-level features extracted for a single video."""
