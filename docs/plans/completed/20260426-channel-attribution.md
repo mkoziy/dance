@@ -144,7 +144,7 @@ def filter_records(
 
 ### Task 6: Cleanup
 
-- [ ] move this plan to `docs/plans/completed/`
+- [x] move this plan to `docs/plans/completed/`
 
 ## Post-Completion
 
