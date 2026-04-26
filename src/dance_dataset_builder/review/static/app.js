@@ -196,6 +196,8 @@ const state = {
   index: -1,
   detail: null,
   videoIds: [],
+  videoChannels: {},
+  channelFilter: null,
   viewMode: 'world_travel',
   playback: {
     currentTime: 0,
@@ -232,6 +234,7 @@ const videoSearchInput = document.querySelector("#video-search-input");
 const videoJumpSelect = document.querySelector("#video-jump-select");
 const viewModeToggle = document.querySelector("#view-mode-toggle");
 const viewModeLabel = document.querySelector("#view-mode-label");
+const channelFilterEl = document.querySelector("#channel-filter");
 
 function withSuppressedAudioEvents(callback) {
   state.playback.suppressAudioEvents = true;
@@ -379,6 +382,15 @@ function renderMetadata(record) {
     dt.textContent = key;
     const dd = document.createElement("dd");
     dd.textContent = String(value);
+    metadataList.append(dt, dd);
+  }
+
+  const channel = state.videoChannels[record.video_id];
+  if (channel) {
+    const dt = document.createElement("dt");
+    dt.textContent = "channel";
+    const dd = document.createElement("dd");
+    dd.textContent = channel;
     metadataList.append(dt, dd);
   }
 }
@@ -625,9 +637,13 @@ function initializePlayback(detail) {
 }
 
 async function fetchQueue() {
-  const response = await fetch("/api/segments");
+  const url = state.channelFilter
+    ? `/api/segments?channel=${encodeURIComponent(state.channelFilter)}`
+    : "/api/segments";
+  const response = await fetch(url);
   const payload = await response.json();
   state.items = payload.items;
+  state.videoChannels = payload.video_channels || {};
   state.videoIds = [...new Set(payload.items.map((item) => item.record.video_id))];
   state.index = payload.items.length > 0 ? 0 : -1;
   queueCount.textContent = `${payload.total} segments`;
@@ -674,6 +690,42 @@ function randomSegment() {
   if (state.items.length === 0) return;
   state.index = Math.floor(Math.random() * state.items.length);
   loadCurrentSegment();
+}
+
+async function fetchChannels() {
+  const response = await fetch("/api/channels");
+  const payload = await response.json();
+  const channels = payload.channels || [];
+  if (channels.length <= 1) return;
+
+  channelFilterEl.innerHTML = "";
+
+  const allBtn = document.createElement("button");
+  allBtn.type = "button";
+  allBtn.className = "btn btn--ghost";
+  allBtn.textContent = "All";
+  allBtn.addEventListener("click", () => {
+    state.channelFilter = null;
+    state.index = 0;
+    fetchQueue();
+  });
+  channelFilterEl.append(allBtn);
+
+  for (const ch of channels) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "btn btn--ghost";
+    btn.textContent = ch;
+    btn.dataset.channel = ch;
+    btn.addEventListener("click", () => {
+      state.channelFilter = state.channelFilter === ch ? null : ch;
+      state.index = 0;
+      fetchQueue();
+    });
+    channelFilterEl.append(btn);
+  }
+
+  channelFilterEl.hidden = false;
 }
 
 playPauseButton.addEventListener("click", togglePlayback);
@@ -784,4 +836,5 @@ window.addEventListener("keydown", (event) => {
 });
 
 renderCurrentTime();
+fetchChannels();
 fetchQueue();

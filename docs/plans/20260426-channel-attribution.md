@@ -125,14 +125,14 @@ def filter_records(
 - Modify: `src/dance_dataset_builder/review/static/index.html`
 - Modify: `src/dance_dataset_builder/review/static/app.js`
 
-- [ ] in `index.html`, add `<div id="channel-filter" class="channel-filter" hidden></div>` inside `.controls` nav, after the existing buttons
-- [ ] in `app.js`, on load fetch `/api/channels`; if `channels.length <= 1`, leave the strip hidden
-- [ ] if 2+ channels, populate strip with an "All" button plus one `btn btn--ghost` per channel; remove `hidden`
-- [ ] clicking a channel button sets `state.channelFilter`, re-fetches `/api/segments?channel=...`, resets to index 0
-- [ ] clicking the active channel (or "All") clears the filter and re-fetches without param
-- [ ] store `payload.video_channels` from `/api/segments` response into `state.videoChannels`
-- [ ] in metadata `<dl>` rendering, add a "channel" row using `state.videoChannels[record.video_id]` when non-null
-- [ ] run `uv run pytest tests/review/ -v --tb=short` — must pass
+- [x] in `index.html`, add `<div id="channel-filter" class="channel-filter" hidden></div>` inside `.controls` nav, after the existing buttons
+- [x] in `app.js`, on load fetch `/api/channels`; if `channels.length <= 1`, leave the strip hidden
+- [x] if 2+ channels, populate strip with an "All" button plus one `btn btn--ghost` per channel; remove `hidden`
+- [x] clicking a channel button sets `state.channelFilter`, re-fetches `/api/segments?channel=...`, resets to index 0
+- [x] clicking the active channel (or "All") clears the filter and re-fetches without param
+- [x] store `payload.video_channels` from `/api/segments` response into `state.videoChannels`
+- [x] in metadata `<dl>` rendering, add a "channel" row using `state.videoChannels[record.video_id]` when non-null
+- [x] run `uv run pytest tests/review/ -v --tb=short` — must pass
 
 ### Task 5: Verify acceptance criteria
 
