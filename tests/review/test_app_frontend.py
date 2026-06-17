@@ -106,6 +106,17 @@ def test_update_view_mode_ui_called_on_segment_load() -> None:
     assert "updateViewModeUI()" in src
 
 
+def test_segment_detail_fetch_encodes_segment_id() -> None:
+    src = _js()
+    assert "encodeURIComponent(selected.record.segment_id)" in src
+
+
+def test_segment_detail_fetch_handles_failed_response() -> None:
+    src = _js()
+    assert "if (!response.ok || !payload.record)" in src
+    assert 'playbackStatusLabel.textContent = "Load Failed"' in src
+
+
 def test_html_has_view_mode_toggle_checkbox() -> None:
     html = _html()
     assert 'id="view-mode-toggle"' in html

@@ -7,7 +7,7 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
 import orjson
 
@@ -74,7 +74,7 @@ class ReviewApp:
             if method == "GET" and path == "/api/segments":
                 return self._json_response(self._list_segments(query))
             if method == "GET" and path.startswith("/api/segments/"):
-                segment_id = path.rsplit("/", 1)[-1]
+                segment_id = unquote(path.rsplit("/", 1)[-1])
                 return self._json_response(self._segment_detail(segment_id))
             if method == "GET" and path.startswith("/api/audio/"):
                 return self._audio_response(path, request_headers=request_headers)
@@ -156,6 +156,7 @@ class ReviewApp:
         elif segment_id.endswith("/context"):
             segment_id = segment_id[: -len("/context")]
             audio_kind = "context"
+        segment_id = unquote(segment_id)
         records_by_id = {record.segment_id: record for record in self._records()}
         clip = build_audio_clip(records_by_id[segment_id], output_root=self.output_root)
         audio_path = clip.context_path if audio_kind == "context" else clip.path

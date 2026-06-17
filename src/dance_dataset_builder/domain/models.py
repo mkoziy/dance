@@ -100,7 +100,7 @@ class VideoMetadata(_Base):
     """Metadata extracted from a source video file via ffprobe."""
 
     id: str
-    """Stable identifier derived from the filename (e.g. 'vid0001')."""
+    """Stable identifier for the source video, unique within the ingested corpus."""
 
     path: str
     """Absolute or project-relative path to the source file."""

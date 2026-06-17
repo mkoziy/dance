@@ -14,6 +14,7 @@ from dance_dataset_builder.pipelines.stage_01_ingest import (
     _channel_from_path,
     _checkpoint_path,
     _manifest_path,
+    _video_id_from_path,
     run_stage_01,
     validate_video,
 )
@@ -59,6 +60,23 @@ class TestChannelFromPath:
         video_root = tmp_path / "videos"
         vpath = video_root / "channel_a" / "sub" / "deep.mp4"
         assert _channel_from_path(vpath, video_root) == "channel_a"
+
+
+class TestVideoIdFromPath:
+    def test_top_level_uses_stem(self, tmp_path: Path) -> None:
+        video_root = tmp_path / "videos"
+        vpath = video_root / "clip.mp4"
+        assert _video_id_from_path(vpath, video_root) == "clip"
+
+    def test_nested_path_includes_parent_directories(self, tmp_path: Path) -> None:
+        video_root = tmp_path / "videos"
+        vpath = video_root / "channel_a" / "set_01" / "clip.mp4"
+        assert _video_id_from_path(vpath, video_root) == "channel_a__set_01__clip"
+
+    def test_invalid_characters_are_normalized(self, tmp_path: Path) -> None:
+        video_root = tmp_path / "videos"
+        vpath = video_root / "channel a" / "clip 01!.mp4"
+        assert _video_id_from_path(vpath, video_root) == "channel_a__clip_01"
 
 
 # ---------------------------------------------------------------------------
@@ -166,6 +184,29 @@ class TestRunStage01:
         lines = [line for line in manifest.read_text().splitlines() if line.strip()]
         assert len(lines) == 1
         assert len(result) == 1
+
+    def test_subfolder_videos_with_same_stem_get_distinct_ids(self, tmp_path: Path) -> None:
+        video_root = tmp_path / "videos"
+        first = video_root / "channel_a" / "clip.mp4"
+        second = video_root / "channel_b" / "clip.mp4"
+        first.parent.mkdir(parents=True)
+        second.parent.mkdir(parents=True)
+        first.touch()
+        second.touch()
+        output_root = tmp_path / "output"
+
+        def _meta_for_path(video_path: Path) -> VideoMetadata:
+            return self._valid_meta(video_path)
+
+        with patch(
+            "dance_dataset_builder.pipelines.stage_01_ingest.extract_video_metadata",
+            side_effect=_meta_for_path,
+        ):
+            result = run_stage_01(PipelineConfig(), video_root, output_root)
+
+        ids = [meta.id for meta in result]
+        assert ids == ["channel_a__clip", "channel_b__clip"]
+        assert len(set(ids)) == 2
 
     def test_writes_checkpoint_sentinel(self, tmp_path: Path) -> None:
         video_root = tmp_path / "videos"

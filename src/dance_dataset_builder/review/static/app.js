@@ -195,6 +195,7 @@ const state = {
   items: [],
   index: -1,
   detail: null,
+  loadError: "",
   videoIds: [],
   videoChannels: {},
   channelFilter: null,
@@ -354,7 +355,9 @@ function updatePlaybackLabels() {
   timelineSlider.value = String(duration > 0 ? state.playback.currentTime : 0);
   playPauseButton.textContent = state.playback.isPlaying ? "Pause" : "Play";
 
-  if (!state.detail) {
+  if (state.loadError) {
+    playbackStatusLabel.textContent = "Load Failed";
+  } else if (!state.detail) {
     playbackStatusLabel.textContent = "Idle";
   } else if (state.playback.isPlaying) {
     playbackStatusLabel.textContent = state.playback.useContextAudio ? "Playing Context" : "Playing Clip";
@@ -366,6 +369,11 @@ function updatePlaybackLabels() {
 }
 
 function renderMetadata(record) {
+  if (!record) {
+    metadataList.innerHTML = "";
+    return;
+  }
+
   const fields = {
     segment_id: record.segment_id,
     video_id: record.video_id,
@@ -514,7 +522,7 @@ function renderPose() {
   ctx.clearRect(0, 0, poseCanvas.width, poseCanvas.height);
   ctx.fillStyle = "#ede9e0";
   ctx.fillRect(0, 0, poseCanvas.width, poseCanvas.height);
-  poseError.textContent = pose?.error || "";
+  poseError.textContent = state.loadError || pose?.error || "";
   if (!pose || pose.error || !pose.frames || pose.frames.length === 0) return;
 
   const currentIndex = getPoseFrameIndex(pose);
@@ -657,6 +665,7 @@ async function loadCurrentSegment() {
 
   if (state.index < 0 || state.index >= state.items.length) {
     state.detail = null;
+    state.loadError = "";
     currentPosition.textContent = "—";
     metadataList.innerHTML = "";
     poseError.textContent = "";
@@ -672,9 +681,22 @@ async function loadCurrentSegment() {
   currentPosition.textContent = `${state.index + 1} / ${state.items.length}`;
   renderVideoJumpOptions({ preserveSelection: true });
 
-  const response = await fetch(`/api/segments/${selected.record.segment_id}`);
-  state.detail = await response.json();
+  const response = await fetch(`/api/segments/${encodeURIComponent(selected.record.segment_id)}`);
+  const payload = await response.json();
+  if (!response.ok || !payload.record) {
+    state.detail = null;
+    state.loadError = payload.error || "Failed to load segment.";
+    metadataList.innerHTML = "";
+    state.playback.currentTime = 0;
+    state.playback.duration = 0;
+    refreshAudioSource();
+    updateViewModeUI();
+    renderCurrentTime();
+    return;
+  }
 
+  state.detail = payload;
+  state.loadError = "";
   renderMetadata(state.detail.record);
   updateViewModeUI();
   initializePlayback(state.detail);

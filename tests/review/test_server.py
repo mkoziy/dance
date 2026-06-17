@@ -10,12 +10,16 @@ from dance_dataset_builder.review.server import Response, _write_handler_respons
 
 
 def _write_manifest(output_root: Path) -> None:
+    _write_manifest_for_segment(output_root, "seg1")
+
+
+def _write_manifest_for_segment(output_root: Path, segment_id: str) -> None:
     manifest_path = output_root / "dataset" / "metadata.jsonl"
     manifest_path.parent.mkdir(parents=True, exist_ok=True)
     manifest_path.write_text(
-        '{"segment_id":"seg1","video_id":"vid1","time_start":0.0,"time_end":1.0,"bpm":120.0,'
-        '"beat_timestamps":[0.0],"mel_path":"output/features/audio/seg1.npy",'
-        '"pose_raw_path":"output/poses/raw/seg1.npy","pose_norm_path":"output/poses/normalized/seg1.npy",'
+        f'{{"segment_id":"{segment_id}","video_id":"vid1","time_start":0.0,"time_end":1.0,"bpm":120.0,'
+        f'"beat_timestamps":[0.0],"mel_path":"output/features/audio/{segment_id}.npy",'
+        f'"pose_raw_path":"output/poses/raw/{segment_id}.npy","pose_norm_path":"output/poses/normalized/{segment_id}.npy",'
         '"cluster_id":2,"split":"train"}\n',
         encoding="utf-8",
     )
@@ -32,8 +36,12 @@ def _write_wav(path: Path, *, sample_rate: int = 8000, duration_seconds: float =
 
 
 def _write_assets(output_root: Path, *, include_pose: bool = True) -> None:
-    mel_path = output_root / "features" / "audio" / "seg1.npy"
-    pose_path = output_root / "poses" / "normalized" / "seg1.npy"
+    _write_assets_for_segment(output_root, "seg1", include_pose=include_pose)
+
+
+def _write_assets_for_segment(output_root: Path, segment_id: str, *, include_pose: bool = True) -> None:
+    mel_path = output_root / "features" / "audio" / f"{segment_id}.npy"
+    pose_path = output_root / "poses" / "normalized" / f"{segment_id}.npy"
     audio_path = output_root / "audio" / "vid1.wav"
     mel_path.parent.mkdir(parents=True, exist_ok=True)
     np.save(mel_path, np.zeros((4, 3), dtype=np.float32))
@@ -124,6 +132,24 @@ def test_segment_detail_endpoint_returns_not_found_for_missing_segment(tmp_path:
 
     assert response.status_code == 404
     assert response.json() == {"error": "segment not found"}
+
+
+def test_segment_detail_endpoint_decodes_percent_encoded_segment_id(tmp_path: Path) -> None:
+    output_root = tmp_path / "output"
+    segment_id = "занятия от MaDDance Studio ｜ заминка ｜ Бурито & Ёлкa [EwWwwyTXSJc]_seg0001"
+    _write_manifest_for_segment(output_root, segment_id)
+    _write_assets_for_segment(output_root, segment_id)
+    client = create_review_app(output_root).test_client()
+
+    response = client.get(
+        "/api/segments/"
+        "%D0%B7%D0%B0%D0%BD%D1%8F%D1%82%D0%B8%D1%8F%20%D0%BE%D1%82%20MaDDance%20Studio%20%EF%BD%9C%20"
+        "%D0%B7%D0%B0%D0%BC%D0%B8%D0%BD%D0%BA%D0%B0%20%EF%BD%9C%20%D0%91%D1%83%D1%80%D0%B8%D1%82%D0%BE"
+        "%20%26%20%D0%81%D0%BB%D0%BAa%20%5BEwWwwyTXSJc%5D_seg0001"
+    )
+
+    assert response.status_code == 200
+    assert response.json()["record"]["segment_id"] == segment_id
 
 
 def test_root_serves_review_app_shell(tmp_path: Path) -> None:

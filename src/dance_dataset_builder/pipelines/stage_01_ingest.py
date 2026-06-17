@@ -8,6 +8,7 @@ a checkpoint sentinel so subsequent runs can skip the stage.
 from __future__ import annotations
 
 from pathlib import Path
+import re
 
 import orjson
 from loguru import logger
@@ -24,6 +25,17 @@ _MANIFEST_NAME = "01_video_manifest.jsonl"
 def _channel_from_path(video_path: Path, video_root: Path) -> str | None:
     rel = video_path.relative_to(video_root)
     return rel.parts[0] if len(rel.parts) > 1 else None
+
+
+def _sanitize_video_id_component(value: str) -> str:
+    sanitized = re.sub(r"[^0-9A-Za-z._-]+", "_", value).strip("._-")
+    return sanitized or "video"
+
+
+def _video_id_from_path(video_path: Path, video_root: Path) -> str:
+    rel = video_path.relative_to(video_root).with_suffix("")
+    components = [_sanitize_video_id_component(part) for part in rel.parts]
+    return "__".join(components)
 
 
 def _checkpoint_path(output_root: Path) -> Path:
@@ -94,7 +106,12 @@ def run_stage_01(
             rejected.append((vpath, [f"metadata error: {exc}"]))
             continue
 
-        meta = meta.model_copy(update={"channel": _channel_from_path(vpath, video_root)})
+        meta = meta.model_copy(
+            update={
+                "id": _video_id_from_path(vpath, video_root),
+                "channel": _channel_from_path(vpath, video_root),
+            }
+        )
 
         errors = validate_video(meta, config)
         if errors:
