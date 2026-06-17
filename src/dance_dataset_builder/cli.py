@@ -18,11 +18,13 @@ from dance_dataset_builder.config.loader import load_config
 from dance_dataset_builder.config.schema import PipelineConfig
 from dance_dataset_builder.dataset.splitter import assign_splits, write_split_assignments
 from dance_dataset_builder.dataset.text_labels import apply_text_labels, write_text_labels
+from dance_dataset_builder.dataset.training import build_training_samples
 from dance_dataset_builder.domain.models import (
     AudioFeatures,
     DatasetRecord,
     PoseSequence,
     Segment,
+    TrainingSampleSpec,
     VideoMetadata,
 )
 from dance_dataset_builder.pipelines.stage_01_ingest import run_stage_01
@@ -282,6 +284,15 @@ def _build_parser() -> argparse.ArgumentParser:
     add_common(subparsers.add_parser("compute-features"))
     add_common(subparsers.add_parser("cluster"))
     add_common(subparsers.add_parser("build-dataset"))
+    training = subparsers.add_parser("build-training-dataset")
+    add_common(training)
+    training.add_argument("--audio-context-seconds", type=float, default=2.0)
+    training.add_argument("--audio-frame-count", type=int, default=86)
+    training.add_argument("--pose-history-seconds", type=float, default=1.0)
+    training.add_argument("--pose-history-frame-count", type=int, default=20)
+    training.add_argument("--pose-target-seconds", type=float, default=1.0)
+    training.add_argument("--pose-target-frame-count", type=int, default=20)
+    training.add_argument("--sample-stride-seconds", type=float, default=0.5)
     add_common(subparsers.add_parser("qa"))
     review = subparsers.add_parser("review")
     add_common(review)
@@ -354,6 +365,18 @@ def main(argv: Sequence[str] | None = None) -> int:
                 force=force,
             )
             return 0
+        if args.command == "build-training-dataset":
+            spec = TrainingSampleSpec(
+                audio_context_seconds=args.audio_context_seconds,
+                audio_frame_count=args.audio_frame_count,
+                pose_history_seconds=args.pose_history_seconds,
+                pose_history_frame_count=args.pose_history_frame_count,
+                pose_target_seconds=args.pose_target_seconds,
+                pose_target_frame_count=args.pose_target_frame_count,
+                sample_stride_seconds=args.sample_stride_seconds,
+            )
+            build_training_samples(_load_dataset_records(output_root), spec, output_root)
+            return 0
         if args.command == "qa":
             run_stage_10(
                 config,
@@ -414,6 +437,10 @@ def cluster_cmd() -> int:
 
 def build_dataset_cmd() -> int:
     return _script_main("build-dataset")
+
+
+def build_training_dataset_cmd() -> int:
+    return _script_main("build-training-dataset")
 
 
 def qa_cmd() -> int:

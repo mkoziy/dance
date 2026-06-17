@@ -131,6 +131,39 @@ Standalone entrypoints are also exposed:
 - `cluster --config ...`
 - `qa --config ...`
 
+## Training Sample Dataset
+
+The assembled segment dataset is the source corpus, not yet the final
+model-facing contract. To build fixed-window samples for a mobile-oriented
+audio-to-dance model, materialize a separate training dataset from
+`dataset/metadata.jsonl`:
+
+```bash
+uv run dance-pipeline build-training-dataset \
+  --config configs/v1.yaml \
+  --audio-context-seconds 2.0 \
+  --audio-frame-count 86 \
+  --pose-history-seconds 1.0 \
+  --pose-history-frame-count 20 \
+  --pose-target-seconds 1.0 \
+  --pose-target-frame-count 20 \
+  --sample-stride-seconds 0.5
+```
+
+This writes:
+
+- `output/training/metadata.jsonl`
+- `output/training/spec.json`
+- `output/training/audio_context/*.npy`
+- `output/training/pose_history/*.npy`
+- `output/training/pose_target/*.npy`
+
+Each sample represents a fixed contract:
+
+- audio input: prior mel window
+- optional pose input: prior normalized pose window
+- pose target: future normalized pose window
+
 ## Output Layout
 
 Typical output tree under `output_root`:

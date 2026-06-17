@@ -1,14 +1,18 @@
-"""JSONL writer for DatasetRecord collections."""
+"""JSONL writer for serialisable model collections."""
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from pathlib import Path
+from typing import Protocol
 
-from dance_dataset_builder.domain.models import DatasetRecord
+
+class _JsonlWritable(Protocol):
+    def model_dump_json_bytes(self) -> bytes: ...
 
 
-def write_jsonl(records: list[DatasetRecord], path: Path) -> None:
-    """Write a list of DatasetRecords to a newline-delimited JSON file.
+def write_jsonl(records: Sequence[_JsonlWritable], path: Path) -> None:
+    """Write a list of pydantic records to a newline-delimited JSON file.
 
     Uses orjson (via ``model_dump_json_bytes``) for fast serialisation.
     Creates parent directories automatically.
@@ -16,7 +20,7 @@ def write_jsonl(records: list[DatasetRecord], path: Path) -> None:
     Parameters
     ----------
     records:
-        DatasetRecord instances to serialise.
+        Pydantic model instances to serialise.
     path:
         Destination file path.  Created (or overwritten) by this call.
     """

@@ -43,6 +43,7 @@ segment = "dance_dataset_builder.cli:segment_cmd"
 compute-features = "dance_dataset_builder.cli:compute_features_cmd"
 cluster = "dance_dataset_builder.cli:cluster_cmd"
 build-dataset = "dance_dataset_builder.cli:build_dataset_cmd"
+build-training-dataset = "dance_dataset_builder.cli:build_training_dataset_cmd"
 qa = "dance_dataset_builder.cli:qa_cmd"
 review = "dance_dataset_builder.cli:review_cmd"
 

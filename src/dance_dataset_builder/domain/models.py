@@ -320,3 +320,96 @@ class DatasetRecord(_Base):
     # Weak text labels (populated by stage 15)
     segment_text_summary: str | None = None
     cluster_text_summary: str | None = None
+
+
+class TrainingSampleSpec(_Base):
+    """Fixed-window sample contract for mobile-oriented model training."""
+
+    audio_context_seconds: float
+    """Seconds of mel context provided to the model before prediction starts."""
+
+    audio_frame_count: int
+    """Number of mel frames resampled into each audio context tensor."""
+
+    pose_history_seconds: float = 0.0
+    """Seconds of pose history exposed as an optional conditioning input."""
+
+    pose_history_frame_count: int = 0
+    """Number of frames resampled into the pose-history tensor."""
+
+    pose_target_seconds: float = 1.0
+    """Seconds of future motion the model is expected to generate."""
+
+    pose_target_frame_count: int = 20
+    """Number of frames in the target pose tensor."""
+
+    sample_stride_seconds: float = 0.5
+    """Stride between consecutive training windows within a segment."""
+
+    @field_validator(
+        "audio_context_seconds",
+        "pose_target_seconds",
+        "sample_stride_seconds",
+    )
+    @classmethod
+    def _positive_float(cls, v: float) -> float:
+        if v <= 0:
+            raise ValueError(f"Value must be positive, got {v}")
+        return v
+
+    @field_validator("pose_history_seconds")
+    @classmethod
+    def _non_negative_float(cls, v: float) -> float:
+        if v < 0:
+            raise ValueError(f"Value must be non-negative, got {v}")
+        return v
+
+    @field_validator("audio_frame_count", "pose_target_frame_count")
+    @classmethod
+    def _positive_int(cls, v: int) -> int:
+        if v <= 0:
+            raise ValueError(f"Value must be positive, got {v}")
+        return v
+
+    @field_validator("pose_history_frame_count")
+    @classmethod
+    def _non_negative_int(cls, v: int) -> int:
+        if v < 0:
+            raise ValueError(f"Value must be non-negative, got {v}")
+        return v
+
+    @field_validator("sample_stride_seconds")
+    @classmethod
+    def _finite_stride(cls, v: float) -> float:
+        if v <= 0:
+            raise ValueError(f"sample_stride_seconds must be positive, got {v}")
+        return v
+
+    @field_validator("pose_history_frame_count")
+    @classmethod
+    def _history_requires_seconds(cls, v: int, info: Any) -> int:
+        history_seconds = info.data.get("pose_history_seconds")
+        if history_seconds == 0.0 and v != 0:
+            raise ValueError("pose_history_frame_count must be 0 when pose_history_seconds is 0")
+        return v
+
+
+class TrainingSample(_Base):
+    """Materialized fixed-window sample for model training."""
+
+    sample_id: str
+    segment_id: str
+    video_id: str
+    split: str | None = None
+
+    audio_start_time: float
+    audio_end_time: float
+    target_start_time: float
+    target_end_time: float
+
+    bpm: float
+    beat_timestamps: list[float]
+
+    audio_context_path: str
+    pose_history_path: str | None = None
+    pose_target_path: str

@@ -8,7 +8,13 @@ import pytest
 import yaml
 
 from dance_dataset_builder.config.schema import PipelineConfig
-from dance_dataset_builder.domain.models import AudioFeatures, DatasetRecord, PoseSequence, Segment
+from dance_dataset_builder.domain.models import (
+    AudioFeatures,
+    DatasetRecord,
+    PoseSequence,
+    Segment,
+    TrainingSampleSpec,
+)
 
 
 def write_config(tmp_path: Path) -> Path:
@@ -252,6 +258,62 @@ class TestRunAll:
 
         assert exit_code == 0
         assert calls == ["05"]
+
+    def test_build_training_dataset_command_invokes_sample_builder(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from dance_dataset_builder import cli
+
+        config_path = write_config(tmp_path)
+        output_root = tmp_path / "output"
+        observed: dict[str, object] = {}
+
+        monkeypatch.setattr(cli, "load_config", lambda path: make_config(output_root))
+        monkeypatch.setattr(cli, "_load_dataset_records", lambda root: [make_record()])
+
+        def fake_build_training_samples(
+            records: list[DatasetRecord], spec: TrainingSampleSpec, root: Path
+        ) -> list[object]:
+            observed["records"] = records
+            observed["spec"] = spec
+            observed["root"] = root
+            return []
+
+        monkeypatch.setattr(cli, "build_training_samples", fake_build_training_samples)
+
+        exit_code = cli.main(
+            [
+                "build-training-dataset",
+                "--config",
+                str(config_path),
+                "--audio-context-seconds",
+                "1.5",
+                "--audio-frame-count",
+                "64",
+                "--pose-history-seconds",
+                "0.5",
+                "--pose-history-frame-count",
+                "10",
+                "--pose-target-seconds",
+                "1.0",
+                "--pose-target-frame-count",
+                "20",
+                "--sample-stride-seconds",
+                "0.25",
+            ]
+        )
+
+        assert exit_code == 0
+        spec = observed["spec"]
+        assert isinstance(spec, TrainingSampleSpec)
+        assert spec.audio_context_seconds == 1.5
+        assert spec.audio_frame_count == 64
+        assert spec.pose_history_seconds == 0.5
+        assert spec.pose_history_frame_count == 10
+        assert spec.pose_target_seconds == 1.0
+        assert spec.pose_target_frame_count == 20
+        assert spec.sample_stride_seconds == 0.25
+        assert observed["root"] == output_root
 
     def test_force_flag_is_forwarded(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         from dance_dataset_builder import cli

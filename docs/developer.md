@@ -168,6 +168,30 @@ The model-facing arrays stored in metadata are:
 
 `T_mel` and `T_pose` may differ for the same segment.
 
+## Training Sample Contract
+
+`DatasetRecord` remains the assembled segment-level artifact. Mobile-oriented
+model training should consume `TrainingSample` records materialized from those
+segments under `output/training/`.
+
+`TrainingSampleSpec` defines the fixed inference contract:
+
+- `audio_context_seconds` + `audio_frame_count`: prior mel context window
+- `pose_history_seconds` + `pose_history_frame_count`: optional prior pose
+  context window
+- `pose_target_seconds` + `pose_target_frame_count`: future normalized pose
+  chunk to predict
+- `sample_stride_seconds`: overlap between consecutive windows
+
+`dataset/training.py` builds these samples by sliding a shared time window
+across each segment, resampling mel and normalized pose arrays into fixed
+length tensors, and writing:
+
+- `training/audio_context/<sample_id>.npy`
+- `training/pose_history/<sample_id>.npy` when enabled
+- `training/pose_target/<sample_id>.npy`
+- `training/metadata.jsonl`
+
 ## Config Surface
 
 The top-level `PipelineConfig` groups configuration into:
