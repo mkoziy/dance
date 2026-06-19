@@ -15,6 +15,7 @@ Top-level packages:
 - `segmentation/`: phrase-aligned segment generation and filtering
 - `features/`: per-segment motion and audio descriptors
 - `dataset/`: record assembly, split assignment, weak text labels, JSONL writing
+- `training/`: materialized training-sample readers, mobile baseline model, training loop
 - `clustering/`: feature-matrix assembly, KMeans, reporting
 - `pipelines/`: stage entrypoints and checkpoint handling
 - `utils/`: alignment helpers shared across stages
@@ -183,6 +184,13 @@ segments under `output/training/`.
   chunk to predict
 - `sample_stride_seconds`: overlap between consecutive windows
 
+Default mobile-v1 assumptions:
+
+- required inputs are mel plus recent normalized pose history
+- beat/downbeat features are kept in the source dataset but are not required by the first model
+- target is normalized pose, not raw pose
+- inference is expected to roll forward chunk-by-chunk on device
+
 `dataset/training.py` builds these samples by sliding a shared time window
 across each segment, resampling mel and normalized pose arrays into fixed
 length tensors, and writing:
@@ -191,6 +199,69 @@ length tensors, and writing:
 - `training/pose_history/<sample_id>.npy` when enabled
 - `training/pose_target/<sample_id>.npy`
 - `training/metadata.jsonl`
+
+## First Baseline Model
+
+The first mobile-oriented baseline lives under `src/dance_dataset_builder/training/`.
+
+Architecture:
+
+- audio encoder: small Conv1D stack over mel frames
+- pose-history encoder: GRU over flattened normalized pose frames
+- decoder: GRU seeded from the audio context embedding
+- output: `[T_target, 33, 3]` normalized pose chunk
+
+The intent is not state of the art. It is a deployable reference point that:
+
+- consumes exactly the fixed-window training sample contract
+- is small enough to export later
+- preserves temporal structure better than a single flat MLP baseline
+
+Deployment assumption:
+
+- runtime target: React Native
+- first export format: ONNX
+- preferred inference runtime: ONNX Runtime Mobile via native React Native bindings
+
+This is why the baseline avoids exotic layers and stays with Conv1D, GRU, and
+linear projections.
+
+The current baseline predicts motion as pose deltas relative to the last
+`pose_history` frame, then reconstructs absolute future poses with a cumulative
+sum. This is intentional: predicting absolute coordinates directly tended to
+collapse toward a static mean pose.
+
+`train-baseline` trains this model from `output/training/metadata.jsonl` and
+writes checkpoints/metrics under `downstream.training.output_dir`.
+
+`eval-baseline` loads a checkpoint, runs inference on a selected split, and
+writes:
+
+- `models/mobile_baseline/eval/<split>/predictions/<sample_id>.npy`
+- `models/mobile_baseline/eval/<split>/targets/<sample_id>.npy`
+- `models/mobile_baseline/eval/<split>/metrics.json`
+
+The immediate acceptance criterion after retraining is that predictions are not
+nearly constant anymore. A healthy checkpoint should show non-trivial
+frame-to-frame motion in exported prediction arrays and in the local review
+viewer. If the output is still static even on train samples, treat that as a
+model/training failure rather than a review UI bug.
+
+Current baseline limitations:
+
+- no ONNX export command yet
+- no React Native runtime integration yet
+- no batch-level training progress bar yet
+- no beat/downbeat conditioning path in the first model
+- no autoregressive long-horizon sampler yet
+
+If the baseline clears the acceptance check, the next implementation sequence
+should be:
+
+1. add ONNX export for the current architecture
+2. prove inference from React Native with ONNX Runtime Mobile
+3. benchmark latency/memory on representative devices
+4. only then iterate on model quality/features
 
 ## Config Surface
 
@@ -220,6 +291,10 @@ Notable defaults from `configs/v1.yaml`:
 - `dataset.train_ratio = 0.8`
 - `dataset.val_ratio = 0.1`
 - `dataset.test_ratio = 0.1`
+- `downstream.runtime_target = react_native`
+- `downstream.export_format = onnx`
+- `downstream.mobile_baseline.model_name = mobile_audio_pose_v1`
+- `downstream.training.batch_size = 32`
 
 ## Stage Contracts
 
@@ -271,6 +346,11 @@ The CLI then applies:
 
 - `assign_splits()` for video-level train/val/test assignment
 - `apply_text_labels()` for weak natural-language labels
+
+Additional downstream commands:
+
+- `build-training-dataset`: materialize fixed-window mel/pose samples under `output/training/`
+- `train-baseline`: train the first React-Native-targeted audio-to-pose baseline
 
 ## Feature Formulas
 

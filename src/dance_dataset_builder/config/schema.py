@@ -213,10 +213,74 @@ class ReproducibilityConfig(_Base):
     component_versions: dict[str, Any] = {}
 
 
-class DownstreamConfig(_Base):
-    model_config = ConfigDict(extra="allow")
+class MobileBaselineConfig(_Base):
+    model_name: str = "mobile_audio_pose_v1"
+    conv_channels: int = 64
+    latent_dim: int = 128
+    decoder_hidden_dim: int = 128
+    dropout: float = 0.1
+    use_pose_history: bool = True
 
+    @field_validator("conv_channels", "latent_dim", "decoder_hidden_dim")
+    @classmethod
+    def _positive_int(cls, v: int) -> int:
+        if v <= 0:
+            raise ValueError(f"Must be positive, got {v}")
+        return v
+
+    @field_validator("dropout")
+    @classmethod
+    def _dropout_range(cls, v: float) -> float:
+        if not (0.0 <= v < 1.0):
+            raise ValueError(f"dropout must be in [0, 1), got {v}")
+        return v
+
+
+class TrainingLoopConfig(_Base):
+    batch_size: int = 32
+    epochs: int = 20
+    learning_rate: float = 1e-3
+    weight_decay: float = 1e-4
+    smoothness_weight: float = 0.1
+    delta_loss_weight: float = 0.5
+    device: str = "cpu"
+    output_dir: str = "models/mobile_baseline"
+
+    @field_validator("batch_size", "epochs")
+    @classmethod
+    def _positive_int(cls, v: int) -> int:
+        if v <= 0:
+            raise ValueError(f"Must be positive, got {v}")
+        return v
+
+    @field_validator("learning_rate", "weight_decay", "smoothness_weight", "delta_loss_weight")
+    @classmethod
+    def _non_negative_float(cls, v: float) -> float:
+        if v < 0:
+            raise ValueError(f"Must be non-negative, got {v}")
+        return v
+
+
+class DownstreamConfig(_Base):
     model_target: str = "conditional_transformer"
+    runtime_target: str = "react_native"
+    export_format: str = "onnx"
+    mobile_baseline: MobileBaselineConfig = MobileBaselineConfig()
+    training: TrainingLoopConfig = TrainingLoopConfig()
+
+    @field_validator("runtime_target")
+    @classmethod
+    def _valid_runtime_target(cls, v: str) -> str:
+        if v not in ("react_native",):
+            raise ValueError(f"runtime_target must be 'react_native', got {v!r}")
+        return v
+
+    @field_validator("export_format")
+    @classmethod
+    def _valid_export_format(cls, v: str) -> str:
+        if v not in ("onnx",):
+            raise ValueError(f"export_format must be 'onnx', got {v!r}")
+        return v
 
 
 # ---------------------------------------------------------------------------

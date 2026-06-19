@@ -24,8 +24,8 @@ def resolve_output_path(raw_path: str, output_root: Path) -> Path:
 
 def load_segment_assets(record: DatasetRecord, *, output_root: Path) -> SegmentAssets:
     segment_duration = max(record.time_end - record.time_start, 0.0)
-    mel = _load_mel_asset(record.mel_path, output_root, segment_duration=segment_duration)
-    pose = _load_pose_asset(record.pose_norm_path, output_root, segment_duration=segment_duration)
+    mel = load_mel_asset_path(record.mel_path, output_root, segment_duration=segment_duration)
+    pose = load_pose_asset_path(record.pose_norm_path, output_root, segment_duration=segment_duration)
     trajectory = _load_trajectory_asset(record.trajectory_path, output_root)
     return SegmentAssets(
         mel=mel,
@@ -35,7 +35,7 @@ def load_segment_assets(record: DatasetRecord, *, output_root: Path) -> SegmentA
     )
 
 
-def _load_mel_asset(raw_path: str, output_root: Path, *, segment_duration: float) -> MelAsset:
+def load_mel_asset_path(raw_path: str, output_root: Path, *, segment_duration: float) -> MelAsset:
     path = resolve_output_path(raw_path, output_root)
     try:
         array = np.load(path)
@@ -65,7 +65,7 @@ def _load_mel_asset(raw_path: str, output_root: Path, *, segment_duration: float
     )
 
 
-def _load_pose_asset(raw_path: str, output_root: Path, *, segment_duration: float) -> PoseAsset:
+def load_pose_asset_path(raw_path: str, output_root: Path, *, segment_duration: float) -> PoseAsset:
     path = resolve_output_path(raw_path, output_root)
     try:
         array = np.load(path)

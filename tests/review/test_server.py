@@ -1,11 +1,12 @@
 from __future__ import annotations
 
+import json
 import wave
 from pathlib import Path
 
 import numpy as np
 
-from dance_dataset_builder.domain.models import AbsoluteTrajectory
+from dance_dataset_builder.domain.models import AbsoluteTrajectory, TrainingSample
 from dance_dataset_builder.review.server import Response, _write_handler_response, create_review_app
 
 
@@ -49,6 +50,61 @@ def _write_assets_for_segment(output_root: Path, segment_id: str, *, include_pos
         pose_path.parent.mkdir(parents=True, exist_ok=True)
         np.save(pose_path, np.zeros((4, 3, 3), dtype=np.float32))
     _write_wav(audio_path)
+
+
+def _write_eval_artifacts(output_root: Path, *, split: str = "val") -> None:
+    training_root = output_root / "training"
+    (training_root / "audio_context").mkdir(parents=True, exist_ok=True)
+    (training_root / "pose_history").mkdir(parents=True, exist_ok=True)
+    (training_root / "pose_target").mkdir(parents=True, exist_ok=True)
+    eval_root = output_root / "models" / "mobile_baseline" / "eval" / split
+    (eval_root / "predictions").mkdir(parents=True, exist_ok=True)
+    (eval_root / "targets").mkdir(parents=True, exist_ok=True)
+
+    audio_context_path = training_root / "audio_context" / "sample0.npy"
+    pose_history_path = training_root / "pose_history" / "sample0.npy"
+    pose_target_path = training_root / "pose_target" / "sample0.npy"
+    prediction_path = eval_root / "predictions" / "sample0.npy"
+    target_copy_path = eval_root / "targets" / "sample0.npy"
+    np.save(audio_context_path, np.zeros((8, 3), dtype=np.float32))
+    np.save(pose_history_path, np.zeros((20, 33, 3), dtype=np.float32))
+    np.save(pose_target_path, np.ones((20, 33, 3), dtype=np.float32))
+    np.save(prediction_path, np.full((20, 33, 3), 2.0, dtype=np.float32))
+    np.save(target_copy_path, np.ones((20, 33, 3), dtype=np.float32))
+
+    sample = TrainingSample(
+        sample_id="sample0",
+        segment_id="seg1",
+        video_id="vid1",
+        split=split,
+        audio_start_time=0.0,
+        audio_end_time=2.0,
+        target_start_time=2.0,
+        target_end_time=3.0,
+        bpm=120.0,
+        beat_timestamps=[0.5, 1.0],
+        audio_context_path=str(audio_context_path),
+        pose_history_path=str(pose_history_path),
+        pose_target_path=str(pose_target_path),
+    )
+    (training_root / "metadata.jsonl").write_bytes(sample.model_dump_json_bytes() + b"\n")
+    metrics = {
+        "split": split,
+        "checkpoint_path": str(output_root / "models" / "mobile_baseline" / "best_model.pt"),
+        "num_samples": 1,
+        "mean_mae": 0.1,
+        "mean_velocity_mae": 0.05,
+        "samples": [
+            {
+                "sample_id": "sample0",
+                "prediction_path": str(prediction_path),
+                "target_path": str(target_copy_path),
+                "mae": 0.1,
+                "velocity_mae": 0.05,
+            }
+        ],
+    }
+    (eval_root / "metrics.json").write_text(json.dumps(metrics), encoding="utf-8")
 
 
 def test_segment_detail_endpoint_returns_record_and_asset_panel_states(tmp_path: Path) -> None:
@@ -164,8 +220,12 @@ def test_root_serves_review_app_shell(tmp_path: Path) -> None:
     assert "Segment Timeline" in response.text
     assert "Shared segment clock" in response.text
     assert "Playback Rate" in response.text
+    assert "Baseline Eval" in response.text
     assert "Use Context Audio" in response.text
     assert "Jump to Video" in response.text
+    assert 'id="segment-mode-button"' in response.text
+    assert 'id="eval-mode-button"' in response.text
+    assert 'id="eval-split-select"' in response.text
     assert 'id="playback-status-label"' in response.text
     assert 'id="play-pause-button"' in response.text
     assert 'id="timeline-slider"' in response.text
@@ -177,6 +237,7 @@ def test_root_serves_review_app_shell(tmp_path: Path) -> None:
     assert 'id="context-audio-toggle"' in response.text
     assert 'id="view-mode-toggle"' in response.text
     assert 'id="view-mode-label"' in response.text
+    assert 'id="pose-source-select"' in response.text
     assert 'id="current-time-label"' in response.text
     assert 'id="duration-label"' in response.text
     assert 'id="audio-player"' in response.text
@@ -321,6 +382,43 @@ def test_api_channels_returns_empty_when_all_none(tmp_path: Path) -> None:
 
     assert response.status_code == 200
     assert response.json()["channels"] == []
+
+
+def test_eval_samples_endpoint_returns_ranked_samples(tmp_path: Path) -> None:
+    output_root = tmp_path / "output"
+    _write_manifest(output_root)
+    _write_assets(output_root)
+    _write_eval_artifacts(output_root, split="val")
+    client = create_review_app(output_root).test_client()
+
+    response = client.get("/api/eval-samples?split=val")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["inspection_mode"] == "baseline_eval"
+    assert payload["split"] == "val"
+    assert payload["total"] == 1
+    assert payload["items"][0]["sample"]["sample_id"] == "sample0"
+    assert payload["items"][0]["metrics"]["mae"] == 0.1
+
+
+def test_eval_sample_detail_returns_prediction_and_target_pose(tmp_path: Path) -> None:
+    output_root = tmp_path / "output"
+    _write_manifest(output_root)
+    _write_assets(output_root)
+    _write_eval_artifacts(output_root, split="val")
+    client = create_review_app(output_root).test_client()
+
+    response = client.get("/api/eval-samples/sample0?split=val")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["inspection"]["mode"] == "baseline_eval"
+    assert payload["sample"]["sample_id"] == "sample0"
+    assert payload["metrics"]["mae"] == 0.1
+    assert payload["assets"]["pose"]["frames"][0][0][0] == 2.0
+    assert payload["assets"]["target_pose"]["frames"][0][0][0] == 1.0
+    assert payload["audio"]["duration"] == 1.0
 
 
 def _write_two_channel_manifest(output_root: Path) -> None:

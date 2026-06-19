@@ -79,6 +79,14 @@ body {
   gap: 6px;
 }
 
+.mode-controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  align-items: end;
+}
+
 .position-counter {
   display: block;
   font-family: 'Fraunces', Georgia, serif;
@@ -223,6 +231,10 @@ body {
 .toggle-control--small {
   min-height: 0;
   font-size: 0.75rem;
+}
+
+.pose-source-select {
+  min-width: 140px;
 }
 
 .timeline-shell {

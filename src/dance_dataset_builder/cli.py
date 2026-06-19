@@ -38,6 +38,8 @@ from dance_dataset_builder.pipelines.stage_09_cluster import run_stage_09
 from dance_dataset_builder.pipelines.stage_10_qa import run_stage_10
 from dance_dataset_builder.review.server import serve_review_app
 from dance_dataset_builder.segmentation.segmenter import build_alignment_grid_for_video
+from dance_dataset_builder.training.eval import evaluate_mobile_baseline
+from dance_dataset_builder.training.trainer import train_mobile_baseline
 from dance_dataset_builder.utils.alignment import check_alignment
 
 T = TypeVar("T", bound=BaseModel)
@@ -293,6 +295,12 @@ def _build_parser() -> argparse.ArgumentParser:
     training.add_argument("--pose-target-seconds", type=float, default=1.0)
     training.add_argument("--pose-target-frame-count", type=int, default=20)
     training.add_argument("--sample-stride-seconds", type=float, default=0.5)
+    add_common(subparsers.add_parser("train-baseline"))
+    eval_baseline = subparsers.add_parser("eval-baseline")
+    add_common(eval_baseline)
+    eval_baseline.add_argument("--split", choices=["train", "val", "test"], default="val")
+    eval_baseline.add_argument("--max-samples", type=int, default=16)
+    eval_baseline.add_argument("--checkpoint", type=Path)
     add_common(subparsers.add_parser("qa"))
     review = subparsers.add_parser("review")
     add_common(review)
@@ -377,6 +385,18 @@ def main(argv: Sequence[str] | None = None) -> int:
             )
             build_training_samples(_load_dataset_records(output_root), spec, output_root)
             return 0
+        if args.command == "train-baseline":
+            train_mobile_baseline(output_root, config)
+            return 0
+        if args.command == "eval-baseline":
+            evaluate_mobile_baseline(
+                output_root,
+                config,
+                split=args.split,
+                max_samples=args.max_samples,
+                checkpoint_path=args.checkpoint,
+            )
+            return 0
         if args.command == "qa":
             run_stage_10(
                 config,
@@ -441,6 +461,14 @@ def build_dataset_cmd() -> int:
 
 def build_training_dataset_cmd() -> int:
     return _script_main("build-training-dataset")
+
+
+def train_baseline_cmd() -> int:
+    return _script_main("train-baseline")
+
+
+def eval_baseline_cmd() -> int:
+    return _script_main("eval-baseline")
 
 
 def qa_cmd() -> int:

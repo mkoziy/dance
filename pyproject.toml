@@ -32,6 +32,9 @@ dev = [
     "pre-commit>=3.4",
     "types-PyYAML>=6.0",
 ]
+train = [
+    "torch>=2.4",
+]
 
 [project.scripts]
 dance-pipeline = "dance_dataset_builder.cli:main"
@@ -44,6 +47,8 @@ compute-features = "dance_dataset_builder.cli:compute_features_cmd"
 cluster = "dance_dataset_builder.cli:cluster_cmd"
 build-dataset = "dance_dataset_builder.cli:build_dataset_cmd"
 build-training-dataset = "dance_dataset_builder.cli:build_training_dataset_cmd"
+train-baseline = "dance_dataset_builder.cli:train_baseline_cmd"
+eval-baseline = "dance_dataset_builder.cli:eval_baseline_cmd"
 qa = "dance_dataset_builder.cli:qa_cmd"
 review = "dance_dataset_builder.cli:review_cmd"
 

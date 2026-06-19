@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -11,11 +12,17 @@ from urllib.parse import parse_qs, unquote, urlparse
 
 import orjson
 
-from dance_dataset_builder.domain.models import DatasetRecord, VideoMetadata
-from dance_dataset_builder.review.assets import load_segment_assets
+from dance_dataset_builder.domain.models import DatasetRecord, TrainingSample, VideoMetadata
+from dance_dataset_builder.review.assets import (
+    load_mel_asset_path,
+    load_pose_asset_path,
+    load_segment_assets,
+)
 from dance_dataset_builder.review.audio_clip import build_audio_clip
 from dance_dataset_builder.review.manifest import load_manifest
+from dance_dataset_builder.review.models import SegmentAssets
 from dance_dataset_builder.review.query import filter_records
+from dance_dataset_builder.training.data import load_training_sample_metadata
 
 
 @dataclass
@@ -76,6 +83,11 @@ class ReviewApp:
             if method == "GET" and path.startswith("/api/segments/"):
                 segment_id = unquote(path.rsplit("/", 1)[-1])
                 return self._json_response(self._segment_detail(segment_id))
+            if method == "GET" and path == "/api/eval-samples":
+                return self._json_response(self._list_eval_samples(query))
+            if method == "GET" and path.startswith("/api/eval-samples/"):
+                sample_id = unquote(path.rsplit("/", 1)[-1])
+                return self._json_response(self._eval_sample_detail(sample_id, query))
             if method == "GET" and path.startswith("/api/audio/"):
                 return self._audio_response(path, request_headers=request_headers)
         except KeyError:
@@ -129,6 +141,45 @@ class ReviewApp:
         ]
         return {"items": items, "total": len(items), "video_channels": video_channels}
 
+    def _training_samples(self) -> list[TrainingSample]:
+        return load_training_sample_metadata(self.output_root)
+
+    def _load_eval_metrics(self, split: str) -> dict[str, Any]:
+        metrics_path = self.output_root / "models" / "mobile_baseline" / "eval" / split / "metrics.json"
+        if not metrics_path.exists():
+            raise FileNotFoundError(f"Eval metrics not found: {metrics_path}")
+        return json.loads(metrics_path.read_text(encoding="utf-8"))
+
+    def _list_eval_samples(self, query: dict[str, list[str]]) -> dict[str, Any]:
+        split = _first(query, "split") or "val"
+        metrics = self._load_eval_metrics(split)
+        metrics_by_id = {item["sample_id"]: item for item in metrics.get("samples", [])}
+        records_by_id = {record.segment_id: record for record in self._records()}
+        samples = [
+            sample
+            for sample in self._training_samples()
+            if sample.split == split and sample.sample_id in metrics_by_id
+        ]
+        samples.sort(key=lambda sample: metrics_by_id[sample.sample_id]["mae"], reverse=True)
+        video_ids = {records_by_id[sample.segment_id].video_id for sample in samples if sample.segment_id in records_by_id}
+        video_channels = {vid: self._video_channel_map().get(vid) for vid in video_ids}
+        items = [
+            {
+                "sample": sample.model_dump(mode="json"),
+                "record": records_by_id[sample.segment_id].model_dump(mode="json"),
+                "metrics": metrics_by_id[sample.sample_id],
+            }
+            for sample in samples
+            if sample.segment_id in records_by_id
+        ]
+        return {
+            "items": items,
+            "total": len(items),
+            "video_channels": video_channels,
+            "inspection_mode": "baseline_eval",
+            "split": split,
+        }
+
     def _segment_detail(self, segment_id: str) -> dict[str, Any]:
         records = self._records()
         records_by_id = {record.segment_id: record for record in records}
@@ -146,6 +197,44 @@ class ReviewApp:
                 "time_start": clip.time_start,
                 "time_end": clip.time_end,
             },
+            "inspection": {"mode": "segments"},
+        }
+
+    def _eval_sample_detail(self, sample_id: str, query: dict[str, list[str]]) -> dict[str, Any]:
+        split = _first(query, "split") or "val"
+        metrics = self._load_eval_metrics(split)
+        metrics_by_id = {item["sample_id"]: item for item in metrics.get("samples", [])}
+        samples_by_id = {sample.sample_id: sample for sample in self._training_samples()}
+        records_by_id = {record.segment_id: record for record in self._records()}
+
+        sample = samples_by_id[sample_id]
+        metric = metrics_by_id[sample_id]
+        record = records_by_id[sample.segment_id]
+        target_duration = max(sample.target_end_time - sample.target_start_time, 0.0)
+        context_duration = max(sample.audio_end_time - sample.audio_start_time, 0.0)
+        assets = SegmentAssets(
+            mel=load_mel_asset_path(sample.audio_context_path, self.output_root, segment_duration=context_duration),
+            pose=load_pose_asset_path(metric["prediction_path"], self.output_root, segment_duration=target_duration),
+            target_pose=load_pose_asset_path(sample.pose_target_path, self.output_root, segment_duration=target_duration),
+            world_travel_available=False,
+        )
+        return {
+            "record": record.model_dump(mode="json"),
+            "sample": sample.model_dump(mode="json"),
+            "metrics": {
+                "mae": metric["mae"],
+                "velocity_mae": metric["velocity_mae"],
+            },
+            "assets": assets.model_dump(mode="json"),
+            "audio": {
+                "url": "",
+                "clip_url": "",
+                "context_url": "",
+                "duration": target_duration,
+                "time_start": sample.target_start_time,
+                "time_end": sample.target_end_time,
+            },
+            "inspection": {"mode": "baseline_eval", "split": split},
         }
 
     def _audio_response(self, path: str, *, request_headers: dict[str, str]) -> Response:

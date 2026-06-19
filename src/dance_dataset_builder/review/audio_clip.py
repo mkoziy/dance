@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 import wave
+from pathlib import Path
 
 from dance_dataset_builder.domain.models import DatasetRecord
 from dance_dataset_builder.review.models import AudioClip

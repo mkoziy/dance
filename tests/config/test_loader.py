@@ -50,6 +50,11 @@ class TestDefaults:
         assert isinstance(cfg.clustering, ClusteringConfig)
         assert isinstance(cfg.dataset, DatasetConfig)
         assert isinstance(cfg.reproducibility, ReproducibilityConfig)
+        assert cfg.downstream.runtime_target == "react_native"
+        assert cfg.downstream.export_format == "onnx"
+        assert cfg.downstream.mobile_baseline.model_name == "mobile_audio_pose_v1"
+        assert cfg.downstream.training.batch_size == 32
+        assert cfg.downstream.training.delta_loss_weight == 0.5
 
     def test_ingestion_defaults(self) -> None:
         cfg = IngestionConfig()
@@ -131,6 +136,11 @@ class TestLoadConfig:
         assert cfg.clustering.n_clusters == 16
         assert cfg.reproducibility.random_seed == 42
         assert cfg.downstream.model_target == "conditional_transformer"
+        assert cfg.downstream.runtime_target == "react_native"
+        assert cfg.downstream.export_format == "onnx"
+        assert cfg.downstream.mobile_baseline.latent_dim == 128
+        assert cfg.downstream.training.learning_rate == 1e-3
+        assert cfg.downstream.training.delta_loss_weight == 0.5
 
     def test_load_partial_yaml(self, tmp_path: Path) -> None:
         data = {"audio": {"sample_rate": 44100}}

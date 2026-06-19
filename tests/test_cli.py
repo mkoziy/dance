@@ -315,6 +315,77 @@ class TestRunAll:
         assert spec.sample_stride_seconds == 0.25
         assert observed["root"] == output_root
 
+    def test_train_baseline_command_invokes_trainer(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from dance_dataset_builder import cli
+
+        config_path = write_config(tmp_path)
+        output_root = tmp_path / "output"
+        observed: dict[str, object] = {}
+
+        monkeypatch.setattr(cli, "load_config", lambda path: make_config(output_root))
+
+        def fake_train_mobile_baseline(root: Path, config: PipelineConfig) -> dict[str, object]:
+            observed["root"] = root
+            observed["config"] = config
+            return {"status": "ok"}
+
+        monkeypatch.setattr(cli, "train_mobile_baseline", fake_train_mobile_baseline)
+
+        exit_code = cli.main(["train-baseline", "--config", str(config_path)])
+
+        assert exit_code == 0
+        assert observed["root"] == output_root
+
+    def test_eval_baseline_command_invokes_evaluator(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from dance_dataset_builder import cli
+
+        config_path = write_config(tmp_path)
+        output_root = tmp_path / "output"
+        observed: dict[str, object] = {}
+
+        monkeypatch.setattr(cli, "load_config", lambda path: make_config(output_root))
+
+        def fake_evaluate_mobile_baseline(
+            root: Path,
+            config: PipelineConfig,
+            *,
+            split: str = "val",
+            max_samples: int | None = 16,
+            checkpoint_path: Path | None = None,
+        ) -> dict[str, object]:
+            observed["root"] = root
+            observed["split"] = split
+            observed["max_samples"] = max_samples
+            observed["checkpoint_path"] = checkpoint_path
+            return {"status": "ok"}
+
+        monkeypatch.setattr(cli, "evaluate_mobile_baseline", fake_evaluate_mobile_baseline)
+
+        checkpoint = tmp_path / "best_model.pt"
+        exit_code = cli.main(
+            [
+                "eval-baseline",
+                "--config",
+                str(config_path),
+                "--split",
+                "train",
+                "--max-samples",
+                "4",
+                "--checkpoint",
+                str(checkpoint),
+            ]
+        )
+
+        assert exit_code == 0
+        assert observed["root"] == output_root
+        assert observed["split"] == "train"
+        assert observed["max_samples"] == 4
+        assert observed["checkpoint_path"] == checkpoint
+
     def test_force_flag_is_forwarded(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         from dance_dataset_builder import cli
 

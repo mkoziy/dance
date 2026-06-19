@@ -39,3 +39,12 @@ Thumbs.db
 output
 .videos
 .tools/
+.ralpix/
+
+# Mobile app build artifacts
+mobile/node_modules/
+mobile/android/
+mobile/ios/
+mobile/.metro/
+mobile/build/
+mobile/coverage/

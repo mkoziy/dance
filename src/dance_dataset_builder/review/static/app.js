@@ -199,6 +199,9 @@ const state = {
   videoIds: [],
   videoChannels: {},
   channelFilter: null,
+  queueMode: "segments",
+  evalSplit: "val",
+  poseSource: "prediction",
   viewMode: 'world_travel',
   playback: {
     currentTime: 0,
@@ -233,9 +236,17 @@ const durationLabel = document.querySelector("#duration-label");
 const playbackStatusLabel = document.querySelector("#playback-status-label");
 const videoSearchInput = document.querySelector("#video-search-input");
 const videoJumpSelect = document.querySelector("#video-jump-select");
+const segmentModeButton = document.querySelector("#segment-mode-button");
+const evalModeButton = document.querySelector("#eval-mode-button");
+const evalSplitSelect = document.querySelector("#eval-split-select");
+const poseSourceSelect = document.querySelector("#pose-source-select");
 const viewModeToggle = document.querySelector("#view-mode-toggle");
 const viewModeLabel = document.querySelector("#view-mode-label");
 const channelFilterEl = document.querySelector("#channel-filter");
+
+function isEvalMode() {
+  return state.detail?.inspection?.mode === "baseline_eval" || state.queueMode === "baseline_eval";
+}
 
 function withSuppressedAudioEvents(callback) {
   state.playback.suppressAudioEvents = true;
@@ -401,6 +412,22 @@ function renderMetadata(record) {
     dd.textContent = channel;
     metadataList.append(dt, dd);
   }
+
+  if (state.detail?.sample) {
+    const sampleFields = {
+      sample_id: state.detail.sample.sample_id,
+      mae: state.detail.metrics?.mae,
+      velocity_mae: state.detail.metrics?.velocity_mae,
+      eval_split: state.detail.inspection?.split || state.evalSplit,
+    };
+    for (const [key, value] of Object.entries(sampleFields)) {
+      const dt = document.createElement("dt");
+      dt.textContent = key;
+      const dd = document.createElement("dd");
+      dd.textContent = String(value);
+      metadataList.append(dt, dd);
+    }
+  }
 }
 
 function getFilteredVideoIds(query) {
@@ -486,18 +513,27 @@ function renderMel() {
     });
   });
 
-  const timelineDuration = Math.max(
-    getSegmentDuration(),
-    (mel.seconds_per_column || 0) * cols,
-    1,
-  );
-  const playheadX = clamp((state.playback.currentTime / timelineDuration) * melCanvas.width, 0, melCanvas.width);
-  ctx.beginPath();
-  ctx.moveTo(playheadX, 0);
-  ctx.lineTo(playheadX, melCanvas.height);
-  ctx.lineWidth = 3;
-  ctx.strokeStyle = "rgba(217, 79, 48, 0.95)";
-  ctx.stroke();
+  if (!isEvalMode()) {
+    const timelineDuration = Math.max(
+      getSegmentDuration(),
+      (mel.seconds_per_column || 0) * cols,
+      1,
+    );
+    const playheadX = clamp((state.playback.currentTime / timelineDuration) * melCanvas.width, 0, melCanvas.width);
+    ctx.beginPath();
+    ctx.moveTo(playheadX, 0);
+    ctx.lineTo(playheadX, melCanvas.height);
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = "rgba(217, 79, 48, 0.95)";
+    ctx.stroke();
+  }
+}
+
+function getActivePoseAsset() {
+  if (state.poseSource === "target" && state.detail?.assets?.target_pose) {
+    return state.detail.assets.target_pose;
+  }
+  return state.detail?.assets?.pose;
 }
 
 function getPoseFrameIndex(pose) {
@@ -517,7 +553,7 @@ function getPoseFrameIndex(pose) {
 }
 
 function renderPose() {
-  const pose = state.detail?.assets?.pose;
+  const pose = getActivePoseAsset();
   const ctx = poseCanvas.getContext("2d");
   ctx.clearRect(0, 0, poseCanvas.width, poseCanvas.height);
   ctx.fillStyle = "#ede9e0";
@@ -540,6 +576,8 @@ function renderPose() {
 function updateViewModeUI() {
   const trajectory = state.detail?.assets?.trajectory;
   const trajectoryAvailable = trajectory?.available ?? false;
+  poseSourceSelect.hidden = !isEvalMode();
+  viewModeToggle.disabled = isEvalMode() || !trajectoryAvailable;
   if (state.viewMode === 'world_travel' && !trajectoryAvailable) {
     viewModeLabel.textContent = 'Body Centered (no trajectory)';
     viewModeLabel.classList.add('view-mode-label--degraded');
@@ -645,16 +683,23 @@ function initializePlayback(detail) {
 }
 
 async function fetchQueue() {
-  const url = state.channelFilter
-    ? `/api/segments?channel=${encodeURIComponent(state.channelFilter)}`
-    : "/api/segments";
+  const url = state.queueMode === "baseline_eval"
+    ? `/api/eval-samples?split=${encodeURIComponent(state.evalSplit)}`
+    : (
+      state.channelFilter
+        ? `/api/segments?channel=${encodeURIComponent(state.channelFilter)}`
+        : "/api/segments"
+    );
   const response = await fetch(url);
   const payload = await response.json();
   state.items = payload.items;
   state.videoChannels = payload.video_channels || {};
   state.videoIds = [...new Set(payload.items.map((item) => item.record.video_id))];
   state.index = payload.items.length > 0 ? 0 : -1;
-  queueCount.textContent = `${payload.total} segments`;
+  queueCount.textContent = state.queueMode === "baseline_eval"
+    ? `${payload.total} eval samples`
+    : `${payload.total} segments`;
+  channelFilterEl.hidden = state.queueMode === "baseline_eval";
   renderVideoJumpOptions();
   await loadCurrentSegment();
 }
@@ -681,7 +726,11 @@ async function loadCurrentSegment() {
   currentPosition.textContent = `${state.index + 1} / ${state.items.length}`;
   renderVideoJumpOptions({ preserveSelection: true });
 
-  const response = await fetch(`/api/segments/${encodeURIComponent(selected.record.segment_id)}`);
+  const response = await fetch(
+    state.queueMode === "baseline_eval"
+      ? `/api/eval-samples/${encodeURIComponent(selected.sample.sample_id)}?split=${encodeURIComponent(state.evalSplit)}`
+      : `/api/segments/${encodeURIComponent(selected.record.segment_id)}`
+  );
   const payload = await response.json();
   if (!response.ok || !payload.record) {
     state.detail = null;
@@ -697,6 +746,10 @@ async function loadCurrentSegment() {
 
   state.detail = payload;
   state.loadError = "";
+  if (!state.detail.assets?.target_pose) {
+    state.poseSource = "prediction";
+    poseSourceSelect.value = "prediction";
+  }
   renderMetadata(state.detail.record);
   updateViewModeUI();
   initializePlayback(state.detail);
@@ -765,6 +818,32 @@ playbackRateSelect.addEventListener("change", () => {
 contextAudioToggle.addEventListener("change", () => {
   state.playback.useContextAudio = contextAudioToggle.checked;
   refreshAudioSource();
+  renderCurrentTime();
+});
+
+segmentModeButton.addEventListener("click", () => {
+  state.queueMode = "segments";
+  state.index = 0;
+  fetchChannels();
+  fetchQueue();
+});
+
+evalModeButton.addEventListener("click", () => {
+  state.queueMode = "baseline_eval";
+  state.index = 0;
+  fetchQueue();
+});
+
+evalSplitSelect.addEventListener("change", () => {
+  state.evalSplit = evalSplitSelect.value;
+  if (state.queueMode === "baseline_eval") {
+    state.index = 0;
+    fetchQueue();
+  }
+});
+
+poseSourceSelect.addEventListener("change", () => {
+  state.poseSource = poseSourceSelect.value;
   renderCurrentTime();
 });
 

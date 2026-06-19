@@ -61,6 +61,9 @@ class SegmentAssets(_Base):
     pose: PoseAsset
     """Normalized (body-centered) pose — used for body-shape inspection."""
 
+    target_pose: PoseAsset | None = None
+    """Optional comparison pose, used for baseline prediction vs target inspection."""
+
     trajectory: TrajectoryAsset = Field(default_factory=TrajectoryAsset)
     """World-space trajectory — used for whole-body travel rendering."""
 

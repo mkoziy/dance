@@ -125,3 +125,81 @@ Recommended manual checks:
    values on known songs.
 6. Load `dataset/metadata.jsonl` in the downstream training code and confirm
    beat-level alignment assumptions still hold inside each phrase-aligned segment.
+
+## Build Training Samples
+
+After `dataset/metadata.jsonl` exists, build model-ready training windows:
+
+```bash
+uv run dance-pipeline build-training-dataset --config configs/v1.yaml
+```
+
+Useful outputs:
+
+- `training/metadata.jsonl`
+- `training/spec.json`
+- `training/audio_context/`
+- `training/pose_history/`
+- `training/pose_target/`
+
+Operational notes:
+
+- the command shows segment-level progress with `tqdm`
+- repeated runs with the same spec overwrite matching outputs deterministically
+- old sample files from previous specs are not cleaned automatically yet
+
+## Train The Baseline
+
+Install the optional training dependency set first:
+
+```bash
+uv sync --extra train --extra dev
+```
+
+Then run:
+
+```bash
+uv run dance-pipeline train-baseline --config configs/v1.yaml
+```
+
+Baseline assumptions:
+
+- target runtime is React Native
+- target export format is ONNX
+- first model uses mel input and predicts normalized pose
+- first model uses `pose_history` and predicts future motion as deltas from it
+- beat/downbeat features are not required by v1
+
+Useful outputs:
+
+- `models/mobile_baseline/best_model.pt`
+- `models/mobile_baseline/metrics.json`
+- `models/mobile_baseline/eval/<split>/predictions/*.npy`
+- `models/mobile_baseline/eval/<split>/targets/*.npy`
+
+Current limitations:
+
+- no ONNX export command yet
+- no React Native app integration yet
+- no batch-level training progress bar yet
+
+Post-training validation:
+
+1. Run a quick eval:
+
+```bash
+uv run dance-pipeline eval-baseline --config configs/v1.yaml --split val --max-samples 16
+```
+
+2. Confirm the model is not collapsed:
+
+- prediction arrays change from frame to frame
+- the viewer shows visible motion in `prediction`
+- validation metrics are not just reproducing a static average pose
+
+3. If that looks healthy, proceed in this order:
+
+- export the baseline to ONNX
+- test inference from a minimal React Native app path
+- measure latency and memory on a target phone class
+- only after that, consider adding more inputs or model capacity

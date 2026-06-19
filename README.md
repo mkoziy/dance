@@ -22,6 +22,12 @@ uv sync --extra dev
 uv run pre-commit install
 ```
 
+Install training dependencies for the mobile baseline:
+
+```bash
+uv sync --extra train --extra dev
+```
+
 ## Configuration
 
 The default config lives at `configs/v1.yaml`.
@@ -127,6 +133,8 @@ Standalone entrypoints are also exposed:
 - `align --config ...`
 - `segment --config ...`
 - `build-dataset --config ...`
+- `build-training-dataset --config ...`
+- `train-baseline --config ...`
 - `compute-features --config ...`
 - `cluster --config ...`
 - `qa --config ...`
@@ -164,6 +172,78 @@ Each sample represents a fixed contract:
 - optional pose input: prior normalized pose window
 - pose target: future normalized pose window
 
+Current default contract:
+
+- `audio_context`: `[86, 128]` for about `2.0s` of mel context
+- `pose_target`: `[20, 33, 3]` for about `1.0s` of future motion at `20 FPS`
+- `pose_history`: `[20, 33, 3]` for about `1.0s` of recent normalized motion context
+
+Operational notes:
+
+- `build-training-dataset` is deterministic for the same inputs and spec
+- it overwrites current metadata and matching sample paths
+- it does not yet clean stale sample files left behind by older specs
+- it shows a segment-level progress bar and logs a final segment/sample summary
+
+## Mobile Baseline Training
+
+The first baseline model is a mel-to-pose generator intended to stay small
+enough for eventual phone deployment:
+
+- input: recent mel window from `output/training/audio_context/`
+- input: recent pose history from `output/training/pose_history/`
+- output: next normalized pose chunk from `output/training/pose_target/`
+
+The training stack depends on PyTorch and is kept behind the `train` extra:
+
+```bash
+uv sync --extra train --extra dev
+uv run dance-pipeline train-baseline --config configs/v1.yaml
+uv run dance-pipeline eval-baseline --config configs/v1.yaml --split val --max-samples 16
+```
+
+By default this trains a lightweight Conv1D audio encoder plus GRU decoder. It
+uses `pose_history` as an anchor and predicts per-frame pose deltas, which are
+then accumulated into the future pose chunk. Checkpoints and metrics are written
+under `output/models/mobile_baseline/`.
+
+The intended first deployment path is `React Native -> ONNX Runtime Mobile`.
+That is why the baseline sticks to simple export-friendly layers instead of
+heavier research-first architectures, while still using recent pose history as
+part of the conditioning signal.
+
+Training notes:
+
+- PyTorch is required only for baseline training, not for the dataset pipeline
+- `train-baseline` uses epoch-level progress bars and logs per-epoch losses
+- default training objective combines pose loss, velocity loss, and delta loss
+- `downstream.training.delta_loss_weight` controls how strongly the model is pushed to move
+- `eval-baseline` writes prediction/target `.npy` pairs plus `metrics.json` for inspection
+- batch-level progress and ONNX export commands are not implemented yet
+
+Recommended first run:
+
+```bash
+uv sync --extra train --extra dev
+uv run dance-pipeline run-all --config configs/v1.yaml --video-root ./videos
+uv run dance-pipeline build-training-dataset --config configs/v1.yaml
+uv run dance-pipeline train-baseline --config configs/v1.yaml
+uv run dance-pipeline eval-baseline --config configs/v1.yaml --split val --max-samples 16
+```
+
+Acceptance check after retraining:
+
+- `eval-baseline` metrics should improve beyond the static-mean baseline
+- exported `predictions/*.npy` should vary across frames, not stay almost constant
+- the review viewer should show `prediction` moving instead of freezing in one pose
+
+If that check passes, the next engineering steps are:
+
+- add ONNX export for the current baseline checkpoint
+- load the exported model from a small React Native inference spike
+- measure on-device latency and memory for a single forward pass
+- only then decide whether beat/downbeat features or a stronger decoder are worth the added mobile cost
+
 ## Output Layout
 
 Typical output tree under `output_root`:
@@ -191,6 +271,13 @@ output/
   features/segment_audio/
   clusters/assignments.json
   dataset/metadata.jsonl
+  training/
+    metadata.jsonl
+    spec.json
+    audio_context/
+    pose_history/
+    pose_target/
+  models/mobile_baseline/
   segments/
 ```
 
